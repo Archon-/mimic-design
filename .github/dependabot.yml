@@ -20,3 +20,9 @@ updates:
       # Playwright is pinned in several places that must change together
       # (see "Updating Playwright" in CONTRIBUTING.md).
       - dependency-name: playwright
+      # typescript-eslint supports TypeScript < 6.1 only; TS 7 breaks linting.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Must match the Node.js major in "engines" (24).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']

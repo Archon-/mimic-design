@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
   configuration.
 - `author`, `homepage`, `repository` and `bugs` fields in `package.json`.
 
+### Security
+
+- Untrusted content protocol for agents (`references/untrusted-content.md`), referenced from
+  the skill's ground rules. Screenshots are named as the one unreduced input.
+
 ### Changed
 
 - README rewritten with the logo, badges, a short quick start and a documentation index.
