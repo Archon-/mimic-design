@@ -1,0 +1,13 @@
+dist
+coverage
+node_modules
+pnpm-lock.yaml
+skills/mimic-design/scripts/mimic.mjs
+skills/mimic-design/scripts/collector.js
+skills/mimic-design/scripts/package-lock.json
+skills/mimic-design/scripts/node_modules
+.mimic
+examples/**/output
+.serena
+examples/basic-fixture
+.impeccable

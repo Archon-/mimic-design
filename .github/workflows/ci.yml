@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, build, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Build library and skill bundle
+        run: pnpm build
+
+      - name: Skill bundle is committed and up to date
+        run: |
+          pnpm check:skill
+          git diff --exit-code -- skills/ || (echo "::error::skills/ is stale. Run 'pnpm build:skill' and commit." && exit 1)
+
+      - name: Tests (unit, integration, end-to-end, portability)
+        run: pnpm test
+
+      - name: Skill runtime installs from its lockfile and analyzes a fixture
+        run: |
+          RUNTIME="$PWD/skills/mimic-design/scripts"
+          npm ci --prefix "$RUNTIME" --ignore-scripts --no-audit --no-fund
+          node "$RUNTIME/mimic.mjs" doctor
+          PORT=4173 node scripts/serve-fixtures.ts &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:4173/basic/ > /dev/null && break; sleep 0.5; done
+          cd "$RUNNER_TEMP"
+          node "$RUNTIME/mimic.mjs" analyze http://127.0.0.1:4173/basic/ --out .mimic -q
+          node "$RUNTIME/mimic.mjs" validate --out .mimic

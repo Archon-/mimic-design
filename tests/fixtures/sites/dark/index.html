@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Fixture Dark</title>
+    <style>
+      /* Fixture "dark": prefers-color-scheme theming, 4px-based spacing, serif headings, pills. */
+      :root {
+        color-scheme: light dark;
+        --bg: #fafaf9;
+        --fg: #1c1917;
+        --accent: #ea580c;
+        --accent-fg: #ffffff;
+        --panel: #f5f5f4;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c0a09;
+          --fg: #fafaf9;
+          --accent: #fb923c;
+          --accent-fg: #1c1917;
+          --panel: #1c1917;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: Verdana, Geneva, sans-serif;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 28px 20px;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, 'Times New Roman', serif;
+        font-weight: 400;
+      }
+      h1 {
+        font-size: 44px;
+        line-height: 1.15;
+        margin: 0 0 20px;
+      }
+      h2 {
+        font-size: 28px;
+        line-height: 1.25;
+        margin: 28px 0 12px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .pill {
+        display: inline-block;
+        padding: 8px 20px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: 0.02em;
+        transition: transform 120ms ease-in-out;
+      }
+      .pill:hover {
+        transform: translateY(-1px);
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        margin: 20px 0;
+      }
+      .panel {
+        background: var(--panel);
+        border-radius: 4px;
+        padding: 20px;
+        margin-bottom: 12px;
+      }
+      pre {
+        font-family: Menlo, Consolas, monospace;
+        font-size: 13px;
+        background: var(--panel);
+        padding: 12px;
+        border-radius: 4px;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Quiet tools for loud ideas</h1>
+      <p>This page switches palette with the operating system colour scheme.</p>
+      <div class="row">
+        <a class="pill" href="#a">Start</a>
+        <a class="pill" href="#b">Read the guide</a>
+      </div>
+      <h2>Panels</h2>
+      <div class="panel">
+        <p>Panels use a tonal surface instead of shadows.</p>
+        <p>Spacing follows a 4px grid.</p>
+      </div>
+      <div class="panel">
+        <p>Second panel with the same treatment.</p>
+        <p>Consistency is measured.</p>
+      </div>
+      <pre>mimic analyze http://localhost:3000</pre>
+    </div>
+  </body>
+</html>

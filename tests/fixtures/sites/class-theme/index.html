@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture Class Theme</title>
+    <style>
+      /* Fixture "class-theme": shadcn-style HSL channel variables, a class-based dark theme that is
+       declared but not active, OKLCH and translucent colours. */
+      :root {
+        --background: 0 0% 100%;
+        --foreground: 222.2 84% 4.9%;
+        --primary: 262 83% 58%;
+        --primary-foreground: 210 40% 98%;
+        --border: 214.3 31.8% 91.4%;
+        --radius: 0.5rem;
+        --brand-oklch: oklch(0.65 0.2 150);
+      }
+      .dark {
+        --background: 222.2 84% 4.9%;
+        --foreground: 210 40% 98%;
+        --primary: 263 70% 50%;
+      }
+      body {
+        margin: 0;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 768px;
+        margin: 0 auto;
+        padding: 32px 16px;
+      }
+      h1 {
+        font-size: 32px;
+        font-weight: 700;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 24px;
+        font-weight: 600;
+        margin: 32px 0 8px;
+      }
+      button {
+        background: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+        border: 0;
+        border-radius: var(--radius);
+        padding: 8px 16px;
+        font-size: 14px;
+        font-weight: 500;
+        height: 40px;
+      }
+      button.outline {
+        background: transparent;
+        color: hsl(var(--foreground));
+        border: 1px solid hsl(var(--border));
+      }
+      .note {
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin: 16px 0;
+      }
+      .success {
+        color: var(--brand-oklch);
+        font-weight: 600;
+      }
+      .low {
+        color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Settings</h1>
+      <p>Manage how the workspace looks and behaves for your team.</p>
+      <div class="note">
+        <p class="success">Saved successfully.</p>
+        <p class="low">This hint is intentionally low contrast.</p>
+      </div>
+      <button>Save changes</button> <button class="outline">Cancel</button>
+      <h2>Danger zone</h2>
+      <p>Deleting the workspace cannot be undone.</p>
+      <button>Delete workspace</button>
+    </main>
+  </body>
+</html>

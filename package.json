@@ -1,0 +1,68 @@
+{
+  "name": "mimic-design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Portable Agent Skill that reverse-engineers the visual design language of websites into implementation-ready design systems.",
+  "keywords": [
+    "agent-skill",
+    "design-system",
+    "design-tokens",
+    "dtcg",
+    "playwright",
+    "claude-code",
+    "codex",
+    "cursor"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "scripts": {
+    "build": "pnpm run build:lib && pnpm run build:skill",
+    "build:lib": "tsc -p tsconfig.build.json",
+    "build:skill": "node scripts/build-skill.ts",
+    "check:skill": "node scripts/check-skill.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "vitest run tests/e2e",
+    "browsers:install": "playwright install chromium",
+    "analyze": "node skills/mimic-design/scripts/mimic.mjs analyze",
+    "validate:artifacts": "node skills/mimic-design/scripts/mimic.mjs validate",
+    "doctor": "node skills/mimic-design/scripts/mimic.mjs doctor",
+    "fixtures:serve": "node scripts/serve-fixtures.ts",
+    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm check:skill && pnpm test"
+  },
+  "dependencies": {
+    "playwright": "1.65.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@google/design.md": "0.4.0",
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

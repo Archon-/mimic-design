@@ -1,0 +1,38 @@
+# Components
+
+## Detection rules (deterministic)
+
+| Component                  | Rule                                                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| button                     | `<button>`, button-type inputs, `role=button`/`tab`, and links with a surface (background or full border), ≥ 8px horizontal padding, 24–80px tall, ≤ 40 characters     |
+| input                      | text-like `<input>`, `<textarea>`, `<select>`, textbox/searchbox/combobox roles                                                                                        |
+| card                       | repeated (≥ 2 identical styles) containers ≥ 120×80px with a surface (background differing from what is behind, full border or shadow) and rounded corners or a shadow |
+| badge                      | ≤ 24 characters, ≤ 32px tall, ≤ 14px text, with a surface and rounded corners                                                                                          |
+| link                       | text links not styled as buttons                                                                                                                                       |
+| navigation, header, footer | `<nav>`/`<header>`/`<footer>` and their landmark roles                                                                                                                 |
+| table, dialog              | `<table>`/grid roles; open `<dialog>`/dialog roles                                                                                                                     |
+
+Each component lists up to three **variants** (distinct style signatures, most frequent first)
+with background, text colour, border, radius, padding, font, case, tracking, height, shadow,
+gradient and transition. Buttons, inputs, links and badges keep single-use variants (a lone
+secondary button is meaningful); cards must repeat.
+
+## States
+
+`:hover`, `:focus`, `:focus-visible`, `:active` and `:disabled` come from **stylesheet rules**
+whose selectors matched the component's elements. Nothing was hovered, clicked, focused or
+submitted. States from cross-origin stylesheets and JavaScript-driven states are unavailable.
+
+## Interpreting
+
+- Decide which button variant is primary and which is secondary from the screenshots; the front
+  matter assumes the variant whose background equals `primary` is `button-primary`.
+- Describe the character in one line ("flat, pill-shaped, high-contrast CTA").
+- Note signature patterns the rules cannot detect (icon buttons, segmented controls, hero
+  media, testimonial blocks) as _observed_.
+- Navigation and table variants often have no surface styling; describe them from screenshots.
+
+## Limits
+
+Detection is heuristic. Elements inside iframes, canvas-drawn UI, and components that only appear
+after interaction (menus, modals) are not captured.

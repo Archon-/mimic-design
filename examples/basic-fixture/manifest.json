@@ -1,0 +1,142 @@
+{
+  "schemaVersion": "1.0.0",
+  "tool": {
+    "name": "mimic-design",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-11-29T00:16:34.213Z",
+  "acquisition": "playwright",
+  "reference": {
+    "urls": [
+      {
+        "requested": "http://127.0.0.1:4173/basic/",
+        "final": "http://127.0.0.1:4173/basic/",
+        "status": 200
+      }
+    ]
+  },
+  "viewports": [
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844,
+      "isMobile": true
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "height": 1024,
+      "isMobile": false
+    },
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900,
+      "isMobile": false
+    }
+  ],
+  "colorSchemes": [
+    "light"
+  ],
+  "primaryViewport": "desktop",
+  "methods": [
+    "computed-style sampling (deduplicated, element cap)",
+    "stylesheet inspection (custom properties, media queries, @font-face, state rules)",
+    "OKLab colour clustering (ΔE < 0.02)",
+    "frequency-ranked spacing, radius, shadow and motion scales",
+    "heuristic semantic role inference with confidence"
+  ],
+  "limits": {
+    "maxElements": 1500,
+    "maxPages": 3,
+    "maxViewports": 6,
+    "navigationTimeoutMs": 30000,
+    "networkIdleTimeoutMs": 4000,
+    "totalTimeoutMs": 180000,
+    "maxRequests": 500,
+    "maxRawBytes": 6000000,
+    "maxFullPageHeight": 8000,
+    "maxCustomProperties": 400,
+    "maxStyleRules": 25000
+  },
+  "artifacts": [
+    {
+      "path": "manifest.json",
+      "kind": "manifest",
+      "bytes": 3374
+    },
+    {
+      "path": "analysis.json",
+      "kind": "analysis",
+      "bytes": 32181
+    },
+    {
+      "path": "tokens.json",
+      "kind": "tokens",
+      "bytes": 23316
+    },
+    {
+      "path": "tokens.css",
+      "kind": "css",
+      "bytes": 3464
+    },
+    {
+      "path": "DESIGN.md",
+      "kind": "design-md",
+      "bytes": 18855
+    },
+    {
+      "path": "raw/capture.json",
+      "kind": "raw",
+      "bytes": 61271
+    },
+    {
+      "path": ".gitignore",
+      "kind": "gitignore",
+      "bytes": 107
+    },
+    {
+      "path": "screenshots/mobile.png",
+      "kind": "screenshot",
+      "bytes": 88627
+    },
+    {
+      "path": "screenshots/tablet.png",
+      "kind": "screenshot",
+      "bytes": 153967
+    },
+    {
+      "path": "screenshots/desktop.png",
+      "kind": "screenshot",
+      "bytes": 188032
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "screenshots/mobile.png",
+      "page": 0,
+      "viewport": "mobile",
+      "colorScheme": "light"
+    },
+    {
+      "path": "screenshots/tablet.png",
+      "page": 0,
+      "viewport": "tablet",
+      "colorScheme": "light"
+    },
+    {
+      "path": "screenshots/desktop.png",
+      "page": 0,
+      "viewport": "desktop",
+      "colorScheme": "light"
+    }
+  ],
+  "warnings": [],
+  "limitations": [
+    "Values describe the page as rendered at load time; scroll-, interaction- and personalisation-dependent styles are only partly captured.",
+    "Interaction states come from readable stylesheet rules; no element was hovered, clicked or focused.",
+    "Cross-origin stylesheets cannot be read; their custom properties, media queries and state rules are missing.",
+    "Semantic roles (primary, surface, …) are heuristics with a confidence score, not facts.",
+    "Images, video, canvas and icons are not analysed beyond the screenshots; no assets were downloaded."
+  ]
+}

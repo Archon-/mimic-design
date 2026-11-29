@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+skills/mimic-design/scripts/node_modules/
+
+# Build output (the skill bundle in skills/mimic-design/scripts/ IS committed)
+dist/
+coverage/
+*.tsbuildinfo
+
+# Mimic Design analysis output
+.mimic/
+
+# Test artefacts
+test-results/
+tests/.tmp/
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Impeccable runtime cache (config.json is shared and committed)
+.impeccable/hook.cache.json

@@ -1,0 +1,38 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-11-29T00:26:23.413Z",
+        "reason": "Agent: tests/fixtures/sites security and class-theme are test fixtures; integration tests assert Arial as a known measured value"
+      },
+      {
+        "rule": "overused-font",
+        "value": "helvetica",
+        "createdAt": "2026-11-29T00:26:23.430Z",
+        "reason": "Agent: tests/fixtures/sites/basic is a test fixture; integration tests assert Helvetica as the measured body family"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "tests/fixtures/sites/tamper/index.html"
+        ],
+        "createdAt": "2026-11-29T00:26:23.443Z",
+        "reason": "Agent: tamper fixture background #fefce8 is asserted by the collector-isolation test"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "tests/fixtures/sites/basic/index.html"
+        ],
+        "createdAt": "2026-11-29T00:26:23.456Z",
+        "reason": "Agent: basic fixture heading line-heights 1.1/1.2 are asserted by integration tests"
+      }
+    ]
+  }
+}

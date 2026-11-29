@@ -1,0 +1,14 @@
+{
+  "name": "mimic-design-skill-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runtime dependency of the Mimic Design skill scripts. Install with: npm ci --prefix <skill-dir>/scripts --ignore-scripts",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}
