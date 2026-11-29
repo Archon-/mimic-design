@@ -45,8 +45,8 @@ The agent then reads a compact summary and the screenshots and writes the parts 
 judgement (philosophy, atmosphere, principles, do's and don'ts) into `DESIGN.md`. Every claim
 is labelled as measured, observed or inferred, so you can tell a number from an opinion.
 
-Mimic is for learning a design language. It never saves the site's assets and never collects
-page text.
+Mimic is for learning a design language. It doesn't download the site's assets or extract its
+text. The screenshots are the only picture of the page it keeps, and they stay on your machine.
 
 ## 🚀 Quick start
 
@@ -201,9 +201,11 @@ All logic lives in `src/`. `pnpm build:skill` bundles it with esbuild into
 
 ## 🔒 Security and privacy
 
-- Website content is treated as untrusted. Artifacts hold measurements only: no page text,
-  cookies, storage, form values or asset URLs. Strings the site controls (font names, custom
-  property names) are sanitised and length-capped.
+- Website content is treated as untrusted. The structured artifacts (`DESIGN.md`, tokens,
+  `analysis.json`, `manifest.json`, `raw/`) hold measurements only: no page text, cookies,
+  storage, form values or asset URLs. Screenshots are the exception, since they show the page as
+  rendered, text and images included. Strings the site controls (font names, custom property
+  names) are sanitised and length-capped.
 - Only `http(s)` URLs without credentials are accepted. Loopback works for your local app.
   Private, link-local and CGNAT ranges need `--allow-private`. Cloud metadata, multicast and
   reserved ranges are always blocked.

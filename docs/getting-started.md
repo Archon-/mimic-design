@@ -70,14 +70,14 @@ Describe what you want in plain words:
 
 A few things you can add to the request:
 
-| You want                       | Say something like                                                     |
-| ------------------------------ | ---------------------------------------------------------------------- |
-| More than one page             | "Analyze https://example.com and https://example.com/pricing"          |
-| Only some screen sizes         | "Mobile and desktop only"                                              |
-| Dark mode                      | "Include the dark theme" (captured automatically when the CSS has one) |
-| Whole pages in the screenshots | "Take full-page screenshots"                                           |
-| Your own app running locally   | "Analyze http://localhost:3000"                                        |
-| A dev server on your LAN       | "It runs at http://192.168.1.20:3000, you may use `--allow-private`"   |
+| You want                       | Say something like                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| More than one page             | "Analyze https://example.com and https://example.com/pricing"                                                                                                       |
+| Only some screen sizes         | "Mobile and desktop only"                                                                                                                                           |
+| Dark mode                      | "Include the dark theme". A `prefers-color-scheme` dark theme is captured automatically; a class-based one (such as `.dark`) is reported from its CSS, not rendered |
+| Whole pages in the screenshots | "Take full-page screenshots"                                                                                                                                        |
+| Your own app running locally   | "Analyze http://localhost:3000"                                                                                                                                     |
+| A dev server on your LAN       | "It runs at http://192.168.1.20:3000, you may use `--allow-private`"                                                                                                |
 
 By default Mimic captures three sizes (mobile 390×844, tablet 768×1024, desktop 1440×900) and up
 to three pages from the same site per run. It never follows links on its own, and it never
@@ -180,8 +180,9 @@ Then ask the agent to build:
 
 > Build the pricing page following DESIGN.md and our tokens.css.
 
-The aim is to reuse the reference's design language. Mimic never saves logos, images, icons,
-font files or page text, and you shouldn't copy them into your product either.
+The aim is to reuse the reference's design language. Mimic doesn't download logos, images, icons
+or font files, and it doesn't extract page text. They only appear in the screenshots, which stay
+on your machine. Don't copy them into your product either.
 
 ### With Impeccable
 

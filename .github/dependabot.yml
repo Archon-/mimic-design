@@ -17,6 +17,6 @@ updates:
       dev-dependencies:
         dependency-type: development
     ignore:
-      # Playwright is pinned in two places and must be bumped together with
-      # skills/mimic-design/scripts/package.json and its lockfile (see CONTRIBUTING.md).
+      # Playwright is pinned in several places that must change together
+      # (see "Updating Playwright" in CONTRIBUTING.md).
       - dependency-name: playwright

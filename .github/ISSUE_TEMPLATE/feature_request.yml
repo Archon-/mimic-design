@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check [TASKS.md](https://github.com/Archon-/mimic-design/blob/main/TASKS.md) first. Compare, Audit, Blend and several exporters are already planned, and a comment on an existing task is just as useful.
+        Check [TASKS.md](https://github.com/Archon-/mimic-design/blob/main/TASKS.md) first: Compare, Audit, Blend and several exporters are already planned. If your idea is on that list, submit this form anyway and name the task, so it's clear people want it.
   - type: textarea
     id: problem
     attributes:

@@ -70,17 +70,20 @@ assert the measured values in `tests/integration/`.
 
 ## Updating Playwright
 
-Playwright is pinned in two places that must stay identical: the root `package.json` and
-`skills/mimic-design/scripts/package.json` with its lockfile. Dependabot skips it for that
-reason. To update it:
+Playwright is pinned in three places that must stay identical: the root `package.json`,
+`skills/mimic-design/scripts/package.json` with its lockfile, and the `PLAYWRIGHT_VERSION`
+constant in `src/browser/playwright.ts`, which `doctor` reports. `tests/unit/versions.test.ts`
+fails when they differ, and Dependabot skips Playwright for that reason. To update it:
 
 ```bash
-# 1. set the new version in both package.json files, then:
+# 1. Set the new version in both package.json files and in PLAYWRIGHT_VERSION, then:
 pnpm install
 npm install --prefix skills/mimic-design/scripts --package-lock-only --ignore-scripts
 pnpm browsers:install
-pnpm verify
+pnpm verify   # also rebuilds skills/mimic-design/scripts/mimic.mjs
 ```
+
+Commit the regenerated `mimic.mjs` together with the version change.
 
 ## Bug fixes
 
