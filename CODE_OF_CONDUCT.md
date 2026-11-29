@@ -11,7 +11,8 @@ kind.
 
 ## Reporting
 
-If someone's behaviour worries you, contact the maintainer,
-[@Archon-](https://github.com/Archon-), privately through the contact details on their GitHub
-profile. Reports are handled confidentially. The maintainer decides on any action following the
+If someone's behaviour worries you, open an issue with the
+[code of conduct report form](https://github.com/Archon-/mimic-design/issues/new?template=conduct_report.yml)
+and leave a way to reach you. Issues are public, so don't describe what happened there. The
+maintainer will contact you and handle the report confidentially. Any action follows the
 Covenant's [enforcement guidelines](https://www.contributor-covenant.org/version/2/1/code_of_conduct/#enforcement-guidelines).
