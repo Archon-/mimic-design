@@ -164,6 +164,8 @@ export const CaptureSchema = z.object({
     isMobile: z.boolean(),
   }),
   colorScheme: z.enum(['light', 'dark']),
+  /** How a dark capture was produced: media emulation (default) or a toggled theme class. */
+  themeTrigger: z.enum(['media', 'class']).optional(),
   screenshot: short(200).nullable(),
   data: CollectorResultSchema,
 });

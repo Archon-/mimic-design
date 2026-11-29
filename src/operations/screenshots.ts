@@ -106,7 +106,7 @@ export function analyzeScreenshots(inputs: ScreenshotInput[]): Analysis {
       inferences.push({
         token: 'color.semantic.primary',
         value: `{color.palette.${accent.name}}`,
-        confidence: SCREENSHOT_CONFIDENCE - 0.1,
+        confidence: 0.3,
         rationale: rationale('the most saturated colour that covers a visible area'),
         basis: 'heuristic',
       });

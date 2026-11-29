@@ -10219,7 +10219,9 @@ function buildAnalysis(raw, options = {}) {
     const darkBg = lightValue("color.dark.background", darkInferences);
     if (darkBg && darkBg !== schemes[0]?.background) {
       inferences.push(...darkInferences);
-      darkMode = "prefers-color-scheme";
+      darkMode = raw.pages.some(
+        (pg) => pg.captures.some((c) => c.colorScheme === "dark" && c.themeTrigger === "class")
+      ) ? "class" : "prefers-color-scheme";
       schemes.push({
         scheme: "dark",
         source: "rendered",
@@ -10426,6 +10428,8 @@ var CaptureSchema = object({
     isMobile: boolean2()
   }),
   colorScheme: _enum(["light", "dark"]),
+  /** How a dark capture was produced: media emulation (default) or a toggled theme class. */
+  themeTrigger: _enum(["media", "class"]).optional(),
   screenshot: short(200).nullable(),
   data: CollectorResultSchema
 });
@@ -11684,6 +11688,34 @@ async function acquire(options) {
           captures.push({ viewport, colorScheme: "light", screenshot: shotPath, data });
           const isPrimary = viewport === primaryOf(options.viewports);
           const wantDark = isPrimary && (options.darkMode === "always" || options.darkMode === "auto" && data.stylesheets.prefersDark);
+          const hasClassDark = data.customProperties.some((p) => p.scope === "class-dark");
+          if (isPrimary && options.darkMode === "class") {
+            if (!hasClassDark) {
+              warnings.push(
+                "No class-based dark theme was declared in the readable stylesheets, so --dark class captured nothing."
+              );
+            } else {
+              if (Date.now() > deadline) throw budgetError(limits);
+              await evaluateInIsolatedWorld(page, ENABLE_DARK_CLASSES);
+              await page.waitForTimeout(250);
+              const darkShot = await takeScreenshot(
+                page,
+                options,
+                pageIndex,
+                viewport,
+                "dark",
+                screenshots
+              );
+              const darkData = await runCollector(page, limits, warnings, `${viewport.name}-dark`);
+              captures.push({
+                viewport,
+                colorScheme: "dark",
+                themeTrigger: "class",
+                screenshot: darkShot,
+                data: darkData
+              });
+            }
+          }
           if (wantDark) {
             if (Date.now() > deadline) throw budgetError(limits);
             await page.emulateMedia({ colorScheme: "dark" });
@@ -11849,6 +11881,16 @@ async function takeScreenshot(page, options, pageIndex, viewport, scheme, screen
   return `screenshots/${name}`;
 }
 async function evaluateIsolated(page, options) {
+  return evaluateInIsolatedWorld(page, `(${collectPage.toString()})(${JSON.stringify(options)})`);
+}
+var ENABLE_DARK_CLASSES = `(() => {
+  const root = document.documentElement;
+  root.classList.add('dark', 'theme-dark');
+  for (const name of ['data-theme', 'data-mode', 'data-color-scheme', 'data-bs-theme']) {
+    root.setAttribute(name, 'dark');
+  }
+})()`;
+async function evaluateInIsolatedWorld(page, expression) {
   const cdp = await page.context().newCDPSession(page);
   try {
     const { frameTree } = await cdp.send("Page.getFrameTree");
@@ -11858,7 +11900,7 @@ async function evaluateIsolated(page, options) {
       grantUniveralAccess: false
     });
     const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
-      expression: `(${collectPage.toString()})(${JSON.stringify(options)})`,
+      expression,
       contextId: executionContextId,
       returnByValue: true,
       awaitPromise: false
@@ -12752,8 +12794,8 @@ function analyzeArgs(argv) {
     throw new MimicError("INVALID_ARGUMENT", "--screenshots must be viewport, full or none.");
   }
   const darkMode = values.dark;
-  if (!["auto", "never", "always"].includes(darkMode)) {
-    throw new MimicError("INVALID_ARGUMENT", "--dark must be auto, never or always.");
+  if (!["auto", "never", "always", "class"].includes(darkMode)) {
+    throw new MimicError("INVALID_ARGUMENT", "--dark must be auto, never, always or class.");
   }
   return {
     urls: positionals,
@@ -13175,7 +13217,8 @@ Run "node mimic.mjs <command> --help" for command options.`,
   --out, -o <dir>          Output directory (default .mimic)
   --viewports <list>       mobile,tablet,desktop or name:WxH (default mobile,tablet,desktop)
   --screenshots <mode>     viewport | full | none (default viewport)
-  --dark <mode>            auto | always | never — extra dark capture (default auto)
+  --dark <mode>            auto | always | never | class — extra dark capture (default auto);
+                           class toggles a declared .dark / data-theme theme on <html>
   --max-elements <n>       Elements per capture (default 1500)
   --max-pages <n>          URLs per run, same origin (default 3, max 10)
   --max-requests <n>       Requests per page load (default 500)
@@ -14506,7 +14549,7 @@ function analyzeScreenshots(inputs) {
       inferences.push({
         token: "color.semantic.primary",
         value: `{color.palette.${accent.name}}`,
-        confidence: SCREENSHOT_CONFIDENCE - 0.1,
+        confidence: 0.3,
         rationale: rationale("the most saturated colour that covers a visible area"),
         basis: "heuristic"
       });

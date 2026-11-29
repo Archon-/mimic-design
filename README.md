@@ -108,26 +108,26 @@ The [basic-fixture example](examples/basic-fixture) has a complete run: the gene
 
 ## ✨ Features
 
-| Capability                                                                                                                            | Status         |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Responsive capture at mobile 390×844, tablet 768×1024, desktop 1440×900 or custom sizes, with viewport or full-page screenshots       | ✅ Implemented |
-| Computed-style extraction with deduplication and element caps                                                                         | ✅ Implemented |
-| Stylesheet facts: custom properties (including shadcn HSL channels), media queries, `@font-face`, `:hover` and `:focus-visible` rules | ✅ Implemented |
-| Colour clustering in OKLab, deterministic names, semantic roles with confidence                                                       | ✅ Implemented |
-| Typography roles (h1 to h6, body, label, code), scale ratio, monospace and web font detection                                         | ✅ Implemented |
-| Spacing base unit and scale, radii, borders, shadows, gradients, filters, motion                                                      | ✅ Implemented |
-| Layout: containers, grid columns, breakpoints, density, comparison across viewports                                                   | ✅ Implemented |
-| Components: buttons, inputs, cards, navigation, header, footer, badges, links, tables, dialogs                                        | ✅ Implemented |
-| Light and dark: rendered `prefers-color-scheme` themes, declared `.dark` class themes                                                 | ✅ Implemented |
-| Accessibility signals: WCAG contrast, small text, focus rules, reduced motion                                                         | ✅ Implemented |
-| Exports: DTCG `tokens.json`, `tokens.css`, design.md-format `DESIGN.md`, guarded copy into your project                               | ✅ Implemented |
-| Fallback through Playwright MCP or Chrome DevTools MCP (`collector.js` + `ingest`)                                                    | ✅ Implemented |
-| Compare an implementation with a reference: measured differences per section, plus coarse screenshot similarity                       | ✅ Implemented |
-| Audit an implementation against `DESIGN.md`, `tokens.json` or an analysis: off-system colours, fonts, sizes, spacing and radii        | ✅ Implemented |
-| Blend sections of several analyses into one system, with provenance per section                                                       | ✅ Implemented |
-| Colour estimate from PNG screenshots when no browser is available (colours only, labelled as estimated)                               | ✅ Implemented |
-| Screenshot-only workflow for everything else (template and instructions)                                                              | 🧭 Guided      |
-| Tailwind, shadcn and Figma exporters                                                                                                  | 🗓️ Planned     |
+| Capability                                                                                                                                   | Status         |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Responsive capture at mobile 390×844, tablet 768×1024, desktop 1440×900 or custom sizes, with viewport or full-page screenshots              | ✅ Implemented |
+| Computed-style extraction with deduplication and element caps                                                                                | ✅ Implemented |
+| Stylesheet facts: custom properties (including shadcn HSL channels), media queries, `@font-face`, `:hover` and `:focus-visible` rules        | ✅ Implemented |
+| Colour clustering in OKLab, deterministic names, semantic roles with confidence                                                              | ✅ Implemented |
+| Typography roles (h1 to h6, body, label, code), scale ratio, monospace and web font detection                                                | ✅ Implemented |
+| Spacing base unit and scale, radii, borders, shadows, gradients, filters, motion                                                             | ✅ Implemented |
+| Layout: containers, grid columns, breakpoints, density, comparison across viewports                                                          | ✅ Implemented |
+| Components: buttons, inputs, cards, navigation, header, footer, badges, links, tables, dialogs                                               | ✅ Implemented |
+| Light and dark: rendered `prefers-color-scheme` themes, declared `.dark` class themes, and class themes rendered on request (`--dark class`) | ✅ Implemented |
+| Accessibility signals: WCAG contrast, small text, focus rules, reduced motion                                                                | ✅ Implemented |
+| Exports: DTCG `tokens.json`, `tokens.css`, design.md-format `DESIGN.md`, guarded copy into your project                                      | ✅ Implemented |
+| Fallback through Playwright MCP or Chrome DevTools MCP (`collector.js` + `ingest`)                                                           | ✅ Implemented |
+| Compare an implementation with a reference: measured differences per section, plus coarse screenshot similarity                              | ✅ Implemented |
+| Audit an implementation against `DESIGN.md`, `tokens.json` or an analysis: off-system colours, fonts, sizes, spacing and radii               | ✅ Implemented |
+| Blend sections of several analyses into one system, with provenance per section                                                              | ✅ Implemented |
+| Colour estimate from PNG screenshots when no browser is available (colours only, labelled as estimated)                                      | ✅ Implemented |
+| Screenshot-only workflow for everything else (template and instructions)                                                                     | 🧭 Guided      |
+| Tailwind, shadcn and Figma exporters                                                                                                         | 🗓️ Planned     |
 
 ## 💬 Example prompts
 
@@ -236,16 +236,16 @@ see [SECURITY.md](SECURITY.md).
 - Stylesheets from other origins can't be read, so their custom properties, media queries and
   state rules are missing. Computed styles are still measured.
 - Semantic roles are heuristics with confidence scores. The agent and you confirm them.
-- Class-based dark themes are reported from their declarations, not rendered.
+- Class-based dark themes are reported from their declarations. Add `--dark class` to render
+  them (it sets the dark class on `<html>`, the one change Mimic makes to a page).
 - One origin per run, up to 10 pages, and no crawling.
 - The MCP fallback can't isolate the browser context or enforce the network policy.
 - Canvas, WebGL, images and video only appear in screenshots.
 
 ## 🗺️ Roadmap
 
-Next up: Tailwind, shadcn and Figma exporters, opt-in probing of interaction states, rendering
-of class-based dark themes, reading cross-origin stylesheets through the policy proxy, and a
-tagged release. The full backlog is in
+Next up: Tailwind, shadcn and Figma exporters, opt-in probing of interaction states, reading
+cross-origin stylesheets through the policy proxy, and a tagged release. The full backlog is in
 [TASKS.md](TASKS.md).
 
 ## 📚 Documentation

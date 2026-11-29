@@ -58,7 +58,7 @@ export interface AnalyzeArgs {
   outDir: string;
   viewports: Viewport[];
   screenshotMode: ScreenshotMode;
-  darkMode: 'auto' | 'never' | 'always';
+  darkMode: 'auto' | 'never' | 'always' | 'class';
   limits: Limits;
   allowPrivate: boolean;
   force: boolean;
@@ -92,8 +92,8 @@ export function analyzeArgs(argv: string[]): AnalyzeArgs & { help: boolean } {
     throw new MimicError('INVALID_ARGUMENT', '--screenshots must be viewport, full or none.');
   }
   const darkMode = values.dark;
-  if (!['auto', 'never', 'always'].includes(darkMode)) {
-    throw new MimicError('INVALID_ARGUMENT', '--dark must be auto, never or always.');
+  if (!['auto', 'never', 'always', 'class'].includes(darkMode)) {
+    throw new MimicError('INVALID_ARGUMENT', '--dark must be auto, never, always or class.');
   }
   return {
     urls: positionals,

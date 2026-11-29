@@ -83,7 +83,8 @@ Legend: **AC** = acceptance criteria.
   - AC: all values labelled `visually-estimated`; works offline.
   - Done in 0.2.0 for colours (`mimic.mjs screenshots`): tokens are `inferred`, confidence ≤ 0.4, noted as visually estimated. Layout, type and spacing estimates are not implemented.
 - [ ] Interaction-state probing (opt-in hover/focus on non-submitting elements).
-- [ ] Render class-based dark themes (opt-in: toggle `.dark` / `data-theme` on `<html>` in an isolated context) instead of only reporting declarations.
+- [x] Render class-based dark themes (opt-in: toggle `.dark` / `data-theme` on `<html>` in an isolated context) instead of only reporting declarations.
+  - Done in 0.2.0 as `analyze --dark class`; integration tests on the class-theme fixture. Only the conventional class and attribute names are toggled.
 - [ ] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
   - AC: never clicks, types or submits; documented safety rules.
 - [ ] Component-level extraction (per-component token sets and HTML-free specs).

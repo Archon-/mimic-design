@@ -208,7 +208,11 @@ export function buildAnalysis(raw: RawCapture, options: AnalyzeOptions = {}): An
     const darkBg = lightValue('color.dark.background', darkInferences);
     if (darkBg && darkBg !== schemes[0]?.background) {
       inferences.push(...darkInferences);
-      darkMode = 'prefers-color-scheme';
+      darkMode = raw.pages.some((pg) =>
+        pg.captures.some((c) => c.colorScheme === 'dark' && c.themeTrigger === 'class'),
+      )
+        ? 'class'
+        : 'prefers-color-scheme';
       schemes.push({
         scheme: 'dark',
         source: 'rendered',

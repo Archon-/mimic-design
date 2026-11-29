@@ -502,7 +502,8 @@ Run "node mimic.mjs <command> --help" for command options.`,
   --out, -o <dir>          Output directory (default .mimic)
   --viewports <list>       mobile,tablet,desktop or name:WxH (default mobile,tablet,desktop)
   --screenshots <mode>     viewport | full | none (default viewport)
-  --dark <mode>            auto | always | never — extra dark capture (default auto)
+  --dark <mode>            auto | always | never | class — extra dark capture (default auto);
+                           class toggles a declared .dark / data-theme theme on <html>
   --max-elements <n>       Elements per capture (default 1500)
   --max-pages <n>          URLs per run, same origin (default 3, max 10)
   --max-requests <n>       Requests per page load (default 500)

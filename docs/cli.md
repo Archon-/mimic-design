@@ -25,21 +25,32 @@ something is missing. It also reports whether Impeccable is installed and whethe
 node mimic.mjs analyze <url> [url…] [options]
 ```
 
-| Option                 | Default                 | Description                                                                                        |
-| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `--out, -o <dir>`      | `.mimic`                | Output directory. Must be new, empty, or contain only Mimic files.                                 |
-| `--viewports <list>`   | `mobile,tablet,desktop` | Presets or `name:WxH` / `WxH` (240–3840 × 240–4320).                                               |
-| `--screenshots <mode>` | `viewport`              | `viewport`, `full` (height-capped at 8000px) or `none`.                                            |
-| `--dark <mode>`        | `auto`                  | Extra dark capture: `auto` (when stylesheets use `prefers-color-scheme: dark`), `always`, `never`. |
-| `--max-elements <n>`   | `1500`                  | Elements per capture (50–10000), prioritised by semantics and area.                                |
-| `--max-pages <n>`      | `3`                     | URLs per run (1–10), same origin. No crawling.                                                     |
-| `--max-requests <n>`   | `500`                   | Network requests per page load.                                                                    |
-| `--timeout <ms>`       | `30000`                 | Navigation timeout.                                                                                |
-| `--total-timeout <ms>` | `180000`                | Budget for the whole browser session.                                                              |
-| `--allow-private`      | off                     | Allow private/LAN/link-local destinations (never cloud metadata).                                  |
-| `--force`              | off                     | Replace an existing analysis in `--out`.                                                           |
-| `--json`               | off                     | Print the manifest instead of the summary.                                                         |
-| `--quiet, -q`          | off                     | No progress lines on stderr.                                                                       |
+| Option                 | Default                 | Description                                                                                                                |
+| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `--out, -o <dir>`      | `.mimic`                | Output directory. Must be new, empty, or contain only Mimic files.                                                         |
+| `--viewports <list>`   | `mobile,tablet,desktop` | Presets or `name:WxH` / `WxH` (240–3840 × 240–4320).                                                                       |
+| `--screenshots <mode>` | `viewport`              | `viewport`, `full` (height-capped at 8000px) or `none`.                                                                    |
+| `--dark <mode>`        | `auto`                  | Extra dark capture: `auto` (when stylesheets use `prefers-color-scheme: dark`), `always`, `never`, or `class` (see below). |
+| `--max-elements <n>`   | `1500`                  | Elements per capture (50–10000), prioritised by semantics and area.                                                        |
+| `--max-pages <n>`      | `3`                     | URLs per run (1–10), same origin. No crawling.                                                                             |
+| `--max-requests <n>`   | `500`                   | Network requests per page load.                                                                                            |
+| `--timeout <ms>`       | `30000`                 | Navigation timeout.                                                                                                        |
+| `--total-timeout <ms>` | `180000`                | Budget for the whole browser session.                                                                                      |
+| `--allow-private`      | off                     | Allow private/LAN/link-local destinations (never cloud metadata).                                                          |
+| `--force`              | off                     | Replace an existing analysis in `--out`.                                                                                   |
+| `--json`               | off                     | Print the manifest instead of the summary.                                                                                 |
+| `--quiet, -q`          | off                     | No progress lines on stderr.                                                                                               |
+
+### Rendering a class-based dark theme
+
+Many sites switch themes with a class or attribute on `<html>` (`.dark`, `data-theme="dark"`)
+instead of `prefers-color-scheme`. By default Mimic only reports such a theme from its CSS
+declarations. With `--dark class` it also renders it: after the light capture it sets the
+conventional dark class and attributes (`dark`, `theme-dark`, `data-theme`, `data-mode`,
+`data-color-scheme` and `data-bs-theme`) on `<html>`, waits briefly, and captures again. This is
+the one change Mimic makes to a page, it uses a fixed script, and nothing is clicked or typed.
+Page scripts that watch the DOM can react to it, so use it deliberately. If no class-based dark
+theme is declared in the readable stylesheets, the run warns and captures nothing extra.
 
 ## ingest
 

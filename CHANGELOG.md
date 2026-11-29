@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   provenance in `blend.json` and in DESIGN.md.
 - `screenshots <png…>`: colour estimate from PNG screenshots when no browser is available. Every
   token is `inferred` with confidence 0.4 or lower.
+- `analyze --dark class`: renders a declared class-based dark theme by setting the conventional
+  dark class and attributes on `<html>`, and captures it with `themeTrigger: "class"`.
 - Built-in PNG decoder and similarity metric (no new dependency).
 - Skill references `operations.md` (the new commands) and `untrusted-content.md`.
 - Getting started guide (`docs/getting-started.md`) covering installation, first-run setup,
