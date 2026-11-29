@@ -517,6 +517,7 @@
     let inaccessible = 0;
     let sheetsTruncated = false;
     let mediaPrefersDark = false;
+    let classDarkRules = 0;
     let mediaReducedMotion = false;
     function handleStateRule(selector, style) {
       if (stateRulesScanned >= 400) return;
@@ -581,6 +582,7 @@
             selector = selector.includes("&") ? selector.replace(/&/g, parentSelector) : `${parentSelector} ${selector}`;
           }
           const style = rule.style;
+          if (style.length > 0 && classifyScope(selector, media) === "class-dark") classDarkRules++;
           for (let i = 0; i < style.length; i++) {
             const name = style.item(i);
             if (!name.startsWith("--")) continue;
@@ -712,6 +714,7 @@
         rulesScanned,
         truncated: sheetsTruncated,
         prefersDark: mediaPrefersDark,
+        classDarkRules,
         prefersReducedMotion: mediaReducedMotion,
         keyframes
       },

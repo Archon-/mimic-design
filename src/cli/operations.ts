@@ -107,7 +107,8 @@ export async function auditCommand(argv: string[], print: Print): Promise<number
     Object.fromEntries(Object.entries(tolerances).filter(([, v]) => v !== undefined)),
   );
   print(values.json ? JSON.stringify(report, null, 2) : formatAudit(report, implInput));
-  return values.strict && report.findings.some((f) => f.severity === 'warn') ? 1 : 0;
+  // Count every off-system value, not only the findings kept for display.
+  return values.strict && report.categories.some((c) => c.offSystem > 0) ? 1 : 0;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -173,16 +174,16 @@ export async function blendCommand(argv: string[], print: Print): Promise<number
     limitations: [
       'A blend combines measurements from different references. They were not tested together.',
     ],
-    designMd: (md) =>
-      `${md
-        .replace(/^name: .*$/m, `name: ${JSON.stringify(name)}`)
-        .replace(
-          /^description: .*$/m,
-          `description: ${JSON.stringify(`Blend of ${Object.keys(selection.sources).length} references by Mimic Design. Semantic roles are inferred; review before use.`)}`,
-        )
-        .replace(/^# Design System: .*$/m, `# Design System: ${name}`)
-        .replace(/^> Reference: .*$/m, `> Blend of: ${analysis.reference.urls.join(', ')}.`)
-        .trimEnd()}\n\n${formatProvenance(provenance)}`,
+    designMd: (md) => {
+      // Function replacers: the name and URLs are user-controlled and must stay literal.
+      const description = `Blend of ${Object.keys(selection.sources).length} references by Mimic Design. Semantic roles are inferred; review before use.`;
+      return `${md
+        .replace(/^name: .*$/m, () => `name: ${JSON.stringify(name)}`)
+        .replace(/^description: .*$/m, () => `description: ${JSON.stringify(description)}`)
+        .replace(/^# Design System: .*$/m, () => `# Design System: ${name}`)
+        .replace(/^> Reference: .*$/m, () => `> Blend of: ${analysis.reference.urls.join(', ')}.`)
+        .trimEnd()}\n\n${formatProvenance(provenance)}`;
+    },
   });
   await writeFile(
     join(outDir, 'blend.json'),

@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { compareRasters, decodePng, dominantColors, resample } from '../../src/utils/png.ts';
 import { encodePng } from '../helpers/png.ts';
@@ -20,6 +21,28 @@ describe('png decoding', () => {
     expect(() => decodePng(Buffer.from('not a png at all, definitely not a png'))).toThrow(
       /not a PNG/,
     );
+  });
+
+  it('refuses data that expands beyond the declared size', () => {
+    const file = encodePng(1, 1, () => [0, 0, 0]);
+    const bomb = Buffer.from(file);
+    // Replace the IDAT payload with a stream that inflates to 8 MB of zeros.
+    const idatAt = bomb.indexOf('IDAT');
+    const length = bomb.readUInt32BE(idatAt - 4);
+    const big = deflateSync(Buffer.alloc(8_000_000));
+    const crcless = Buffer.concat([
+      bomb.subarray(0, idatAt - 4),
+      (() => {
+        const l = Buffer.alloc(4);
+        l.writeUInt32BE(big.length);
+        return l;
+      })(),
+      Buffer.from('IDAT'),
+      big,
+      Buffer.alloc(4),
+      bomb.subarray(idatAt + 4 + length + 4),
+    ]);
+    expect(() => decodePng(crcless)).toThrow(/corrupt or oversized/);
   });
 
   it('resamples by area average', () => {

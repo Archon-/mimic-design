@@ -91,6 +91,7 @@ export function fakeCollector(
       rulesScanned: 10,
       truncated: false,
       prefersDark: false,
+      classDarkRules: 0,
       prefersReducedMotion: false,
       keyframes: 0,
     },

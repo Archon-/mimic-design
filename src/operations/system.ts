@@ -68,9 +68,30 @@ function dimension(value: unknown): number | null {
   return px(value);
 }
 
+/** DTCG colour value to hex: `hex` when present, otherwise sRGB `components` (0-1). */
+function dtcgColorHex(value: unknown): string | null {
+  const v = value as { hex?: unknown; colorSpace?: unknown; components?: unknown };
+  if (typeof v.hex === 'string') return hexOf(v.hex);
+  if (v.colorSpace === 'srgb' && Array.isArray(v.components) && v.components.length === 3) {
+    const [r, g, b] = v.components as unknown[];
+    if ([r, g, b].every((n) => typeof n === 'number' && n >= 0 && n <= 1)) {
+      const to = (n: unknown): number => Math.round((n as number) * 255);
+      return toHex({ r: to(r), g: to(g), b: to(b) });
+    }
+  }
+  return null;
+}
+
 /** Tokens marked `rejected` are not part of the system. */
 export function systemFromTokens(tree: unknown, source: string): DesignSystem {
-  const { tokens } = flattenTokens(tree);
+  const { tokens, issues } = flattenTokens(tree);
+  if (issues.length > 0) {
+    throw new MimicError(
+      'ARTIFACT_INVALID',
+      `${source} is not a valid DTCG token file: ${issues[0]?.path ? `${issues[0].path}: ` : ''}${issues[0]?.message ?? ''}.`,
+      'Run `mimic.mjs validate` on the directory that holds it.',
+    );
+  }
   const system: DesignSystem = {
     source,
     kind: 'tokens',
@@ -84,8 +105,7 @@ export function systemFromTokens(tree: unknown, source: string): DesignSystem {
   for (const t of tokens) {
     if (t.extension?.status === 'rejected') continue;
     if (t.type === 'color' && typeof t.value === 'object' && t.value !== null) {
-      const hex = (t.value as { hex?: unknown }).hex;
-      const normalised = typeof hex === 'string' ? hexOf(hex) : null;
+      const normalised = dtcgColorHex(t.value);
       if (normalised) system.colors.push(normalised);
     } else if (t.type === 'fontFamily') {
       const first: unknown = Array.isArray(t.value) ? (t.value as unknown[])[0] : t.value;

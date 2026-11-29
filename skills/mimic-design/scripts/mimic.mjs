@@ -3482,7 +3482,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve5) {
+function isRecursive(inst, stack, resolve6) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -3492,7 +3492,7 @@ function isRecursive(inst, stack, resolve5) {
   let result = NONE;
   const check = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve5);
+      const answer = isRecursive(child, stack, resolve6);
       if (answer > result)
         result = answer;
     }
@@ -3503,7 +3503,7 @@ function isRecursive(inst, stack, resolve5) {
       const desc = Object.getOwnPropertyDescriptor(sh, key2);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve6) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -3567,7 +3567,7 @@ function isRecursive(inst, stack, resolve5) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve6 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -10217,7 +10217,11 @@ function buildAnalysis(raw, options = {}) {
       scheme: "dark"
     });
     const darkBg = lightValue("color.dark.background", darkInferences);
-    if (darkBg && darkBg !== schemes[0]?.background) {
+    const darkFg = lightValue("color.dark.foreground", darkInferences);
+    const darkPrimary = lightValue("color.dark.primary", darkInferences);
+    const light = schemes[0];
+    const changed = darkBg !== null && darkBg !== light?.background || darkFg !== null && darkFg !== light?.foreground || darkPrimary !== null && darkPrimary !== light?.primary;
+    if (darkBg && changed) {
       inferences.push(...darkInferences);
       darkMode = raw.pages.some(
         (pg) => pg.captures.some((c) => c.colorScheme === "dark" && c.themeTrigger === "class")
@@ -10394,6 +10398,8 @@ var CollectorResultSchema = object({
     rulesScanned: number2().int().min(0),
     truncated: boolean2(),
     prefersDark: boolean2(),
+    /** Rules whose selector targets a conventional dark-theme class or attribute. */
+    classDarkRules: number2().int().min(0).default(0),
     prefersReducedMotion: boolean2(),
     keyframes: number2().int().min(0)
   }),
@@ -10979,6 +10985,7 @@ function collectPage(options) {
   let inaccessible = 0;
   let sheetsTruncated = false;
   let mediaPrefersDark = false;
+  let classDarkRules = 0;
   let mediaReducedMotion = false;
   function handleStateRule(selector, style) {
     if (stateRulesScanned >= 400) return;
@@ -11043,6 +11050,7 @@ function collectPage(options) {
           selector = selector.includes("&") ? selector.replace(/&/g, parentSelector) : `${parentSelector} ${selector}`;
         }
         const style = rule.style;
+        if (style.length > 0 && classifyScope(selector, media) === "class-dark") classDarkRules++;
         for (let i = 0; i < style.length; i++) {
           const name = style.item(i);
           if (!name.startsWith("--")) continue;
@@ -11174,6 +11182,7 @@ function collectPage(options) {
       rulesScanned,
       truncated: sheetsTruncated,
       prefersDark: mediaPrefersDark,
+      classDarkRules,
       prefersReducedMotion: mediaReducedMotion,
       keyframes
     },
@@ -11422,7 +11431,7 @@ async function startPolicyProxy(options) {
   const context = { allowPrivate: options.allowPrivate, allowLoopback: options.allowLoopback };
   const blocked = [];
   const sockets = /* @__PURE__ */ new Set();
-  async function resolve5(host) {
+  async function resolve6(host) {
     const bare = host.replace(/^\[|\]$/g, "");
     try {
       const classes = await classifyHost(bare, resolver);
@@ -11454,7 +11463,7 @@ async function startPolicyProxy(options) {
       res.writeHead(400).end();
       return;
     }
-    void resolve5(url.hostname).then((r) => {
+    void resolve6(url.hostname).then((r) => {
       if (!r.allowed || !r.address) {
         reject(url.host, r.reason);
         res.writeHead(403, { "X-Mimic-Blocked": r.reason, "Content-Type": "text/plain" }).end("Blocked by Mimic Design network policy");
@@ -11496,7 +11505,7 @@ async function startPolicyProxy(options) {
     }
     const host = m[1] ?? "";
     const port2 = Number(m[2]);
-    void resolve5(host).then((r) => {
+    void resolve6(host).then((r) => {
       if (!r.allowed || !r.address) {
         reject(target, r.reason);
         client.end(`HTTP/1.1 403 Forbidden\r
@@ -11688,7 +11697,7 @@ async function acquire(options) {
           captures.push({ viewport, colorScheme: "light", screenshot: shotPath, data });
           const isPrimary = viewport === primaryOf(options.viewports);
           const wantDark = isPrimary && (options.darkMode === "always" || options.darkMode === "auto" && data.stylesheets.prefersDark);
-          const hasClassDark = data.customProperties.some((p) => p.scope === "class-dark");
+          const hasClassDark = data.stylesheets.classDarkRules > 0 || data.customProperties.some((p) => p.scope === "class-dark");
           if (isPrimary && options.darkMode === "class") {
             if (!hasClassDark) {
               warnings.push(
@@ -11846,7 +11855,7 @@ async function settle2(page, limits) {
     page.evaluate(async () => {
       await document.fonts.ready;
     }),
-    new Promise((resolve5) => setTimeout(resolve5, 3e3))
+    new Promise((resolve6) => setTimeout(resolve6, 3e3))
   ]).catch(() => void 0);
 }
 async function takeScreenshot(page, options, pageIndex, viewport, scheme, screenshots) {
@@ -13318,7 +13327,7 @@ function helpCommand(argv, print) {
 // src/cli/operations.ts
 import { existsSync as existsSync7 } from "node:fs";
 import { copyFile as copyFile2, mkdir as mkdir5, readFile as readFile5, writeFile as writeFile5 } from "node:fs/promises";
-import { basename, dirname as dirname3, join as join9, resolve as resolve4 } from "node:path";
+import { basename, dirname as dirname3, join as join9, resolve as resolve5 } from "node:path";
 
 // src/operations/system.ts
 import { existsSync as existsSync5, statSync as statSync2 } from "node:fs";
@@ -13363,8 +13372,27 @@ function dimension2(value) {
   }
   return px3(value);
 }
+function dtcgColorHex(value) {
+  const v = value;
+  if (typeof v.hex === "string") return hexOf2(v.hex);
+  if (v.colorSpace === "srgb" && Array.isArray(v.components) && v.components.length === 3) {
+    const [r, g, b] = v.components;
+    if ([r, g, b].every((n) => typeof n === "number" && n >= 0 && n <= 1)) {
+      const to = (n) => Math.round(n * 255);
+      return toHex({ r: to(r), g: to(g), b: to(b) });
+    }
+  }
+  return null;
+}
 function systemFromTokens(tree, source) {
-  const { tokens } = flattenTokens(tree);
+  const { tokens, issues } = flattenTokens(tree);
+  if (issues.length > 0) {
+    throw new MimicError(
+      "ARTIFACT_INVALID",
+      `${source} is not a valid DTCG token file: ${issues[0]?.path ? `${issues[0].path}: ` : ""}${issues[0]?.message ?? ""}.`,
+      "Run `mimic.mjs validate` on the directory that holds it."
+    );
+  }
   const system = {
     source,
     kind: "tokens",
@@ -13378,8 +13406,7 @@ function systemFromTokens(tree, source) {
   for (const t of tokens) {
     if (t.extension?.status === "rejected") continue;
     if (t.type === "color" && typeof t.value === "object" && t.value !== null) {
-      const hex = t.value.hex;
-      const normalised = typeof hex === "string" ? hexOf2(hex) : null;
+      const normalised = dtcgColorHex(t.value);
       if (normalised) system.colors.push(normalised);
     } else if (t.type === "fontFamily") {
       const first = Array.isArray(t.value) ? t.value[0] : t.value;
@@ -13865,7 +13892,7 @@ function formatProvenance(provenance) {
 // src/operations/compare.ts
 import { existsSync as existsSync6 } from "node:fs";
 import { readFile as readFile4 } from "node:fs/promises";
-import { join as join7 } from "node:path";
+import { join as join7, resolve as resolve4, sep as sep2 } from "node:path";
 
 // src/utils/png.ts
 import { inflateSync } from "node:zlib";
@@ -13919,9 +13946,15 @@ function decodePng(file, label = "image") {
   if (channels === void 0) {
     throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported PNG colour type.`);
   }
-  const raw = inflateSync(Buffer.concat(idat));
   const stride = width * channels;
-  if (raw.length < (stride + 1) * height) {
+  const expected = (stride + 1) * height;
+  let raw;
+  try {
+    raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
+  } catch {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: corrupt or oversized image data.`);
+  }
+  if (raw.length !== expected) {
     throw new MimicError("ARTIFACT_INVALID", `${label}: truncated image data.`);
   }
   const pixels = new Uint8Array(stride * height);
@@ -14095,10 +14128,23 @@ function coverage2(a, b, tolerance) {
   return hit / total;
 }
 function overlap(a, b, tolerance) {
-  if (a.length === 0 && b.length === 0) return 1;
-  const matched = a.filter((x) => b.some((y) => Math.abs(x - y) <= tolerance)).length;
-  const union2 = a.length + b.length - matched;
-  return union2 === 0 ? 1 : matched / union2;
+  const left = [...new Set(a)].sort((x, y) => x - y);
+  const right = [...new Set(b)].sort((x, y) => x - y);
+  if (left.length === 0 && right.length === 0) return 1;
+  let i = 0;
+  let j = 0;
+  let matched = 0;
+  while (i < left.length && j < right.length) {
+    const x = left[i] ?? 0;
+    const y = right[j] ?? 0;
+    if (Math.abs(x - y) <= tolerance) {
+      matched++;
+      i++;
+      j++;
+    } else if (x < y) i++;
+    else j++;
+  }
+  return matched / (left.length + right.length - matched);
 }
 function relative2(a, b) {
   const max = Math.max(Math.abs(a), Math.abs(b));
@@ -14360,6 +14406,11 @@ function compareAnalyses(reference, implementation2, labels) {
     ]
   };
 }
+function inside(dir, relative3) {
+  const base = resolve4(dir);
+  const target = resolve4(base, relative3);
+  return target.startsWith(`${base}${sep2}`) ? target : null;
+}
 async function compareScreenshots(referenceDir, implementationDir) {
   const load = async (dir) => {
     const file = join7(dir, "manifest.json");
@@ -14372,9 +14423,9 @@ async function compareScreenshots(referenceDir, implementationDir) {
   for (const shot of a) {
     const other = b.find((s) => s.viewport === shot.viewport && s.colorScheme === shot.colorScheme);
     if (!other) continue;
-    const fileA = join7(referenceDir, shot.path);
-    const fileB = join7(implementationDir, other.path);
-    if (!existsSync6(fileA) || !existsSync6(fileB)) continue;
+    const fileA = inside(referenceDir, shot.path);
+    const fileB = inside(implementationDir, other.path);
+    if (!fileA || !fileB || !existsSync6(fileA) || !existsSync6(fileB)) continue;
     const sim = compareRasters(
       decodePng(await readFile4(fileA), shot.path),
       decodePng(await readFile4(fileB), other.path)
@@ -14745,7 +14796,7 @@ async function auditCommand(argv, print) {
     Object.fromEntries(Object.entries(tolerances).filter(([, v]) => v !== void 0))
   );
   print(values.json ? JSON.stringify(report, null, 2) : formatAudit(report, implInput));
-  return values.strict && report.findings.some((f) => f.severity === "warn") ? 1 : 0;
+  return values.strict && report.categories.some((c) => c.offSystem > 0) ? 1 : 0;
 }
 async function blendCommand(argv, print) {
   const { values, positionals } = parse3(argv, {
@@ -14760,7 +14811,7 @@ async function blendCommand(argv, print) {
   if (positionals.length !== 1) {
     throw new MimicError("INVALID_ARGUMENT", "blend needs one selection file.", HELP.blend);
   }
-  const selectionPath = resolve4(positionals[0] ?? "");
+  const selectionPath = resolve5(positionals[0] ?? "");
   if (!existsSync7(selectionPath))
     throw new MimicError("ARTIFACT_MISSING", `${positionals[0] ?? ""} does not exist.`);
   let json;
@@ -14784,7 +14835,7 @@ async function blendCommand(argv, print) {
   const analyses = Object.fromEntries(
     await Promise.all(
       Object.entries(selection.sources).map(
-        async ([alias, path]) => [alias, (await loadAnalysis(resolve4(base, path))).analysis]
+        async ([alias, path]) => [alias, (await loadAnalysis(resolve5(base, path))).analysis]
       )
     )
   );
@@ -14804,12 +14855,12 @@ async function blendCommand(argv, print) {
     limitations: [
       "A blend combines measurements from different references. They were not tested together."
     ],
-    designMd: (md) => `${md.replace(/^name: .*$/m, `name: ${JSON.stringify(name)}`).replace(
-      /^description: .*$/m,
-      `description: ${JSON.stringify(`Blend of ${Object.keys(selection.sources).length} references by Mimic Design. Semantic roles are inferred; review before use.`)}`
-    ).replace(/^# Design System: .*$/m, `# Design System: ${name}`).replace(/^> Reference: .*$/m, `> Blend of: ${analysis.reference.urls.join(", ")}.`).trimEnd()}
+    designMd: (md) => {
+      const description = `Blend of ${Object.keys(selection.sources).length} references by Mimic Design. Semantic roles are inferred; review before use.`;
+      return `${md.replace(/^name: .*$/m, () => `name: ${JSON.stringify(name)}`).replace(/^description: .*$/m, () => `description: ${JSON.stringify(description)}`).replace(/^# Design System: .*$/m, () => `# Design System: ${name}`).replace(/^> Reference: .*$/m, () => `> Blend of: ${analysis.reference.urls.join(", ")}.`).trimEnd()}
 
-${formatProvenance(provenance)}`
+${formatProvenance(provenance)}`;
+    }
   });
   await writeFile5(
     join9(outDir, "blend.json"),
@@ -14840,7 +14891,7 @@ async function screenshotsCommand(argv, print) {
   }
   const inputs = await Promise.all(
     positionals.map(async (file) => {
-      const path = resolve4(file);
+      const path = resolve5(file);
       if (!existsSync7(path)) throw new MimicError("ARTIFACT_MISSING", `${file} does not exist.`);
       const buffer = await readFile5(path);
       return { name: basename(file), path, raster: decodePng(buffer, basename(file)) };

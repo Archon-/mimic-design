@@ -122,6 +122,8 @@ export const CollectorResultSchema = z.object({
     rulesScanned: z.number().int().min(0),
     truncated: z.boolean(),
     prefersDark: z.boolean(),
+    /** Rules whose selector targets a conventional dark-theme class or attribute. */
+    classDarkRules: z.number().int().min(0).default(0),
     prefersReducedMotion: z.boolean(),
     keyframes: z.number().int().min(0),
   }),

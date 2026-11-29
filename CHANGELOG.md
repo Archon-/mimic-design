@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
   token is `inferred` with confidence 0.4 or lower.
 - `analyze --dark class`: renders a declared class-based dark theme by setting the conventional
   dark class and attributes on `<html>`, and captures it with `themeTrigger: "class"`.
+- The collector reports `classDarkRules` (rules that target a conventional dark-theme selector),
+  so `--dark class` also works for themes declared without custom properties.
 - Built-in PNG decoder and similarity metric (no new dependency).
 - Skill references `operations.md` (the new commands) and `untrusted-content.md`.
 - Getting started guide (`docs/getting-started.md`) covering installation, first-run setup,

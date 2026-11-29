@@ -229,7 +229,9 @@ export async function acquire(options: AcquireOptions): Promise<AcquireResult> {
             isPrimary &&
             (options.darkMode === 'always' ||
               (options.darkMode === 'auto' && data.stylesheets.prefersDark));
-          const hasClassDark = data.customProperties.some((p) => p.scope === 'class-dark');
+          const hasClassDark =
+            data.stylesheets.classDarkRules > 0 ||
+            data.customProperties.some((p) => p.scope === 'class-dark');
           if (isPrimary && options.darkMode === 'class') {
             if (!hasClassDark) {
               warnings.push(

@@ -155,6 +155,24 @@ describe('blend', () => {
     expect(blended.colors).toEqual(dark.colors);
   });
 
+  it('keeps a name with replacement patterns literal', async () => {
+    await writeFile(
+      join(tmp, 'tricky.json'),
+      JSON.stringify({
+        name: 'Costs $& and $$ "quoted"',
+        sources: { a: './basic', b: './dark' },
+        default: 'a',
+        use: { typography: 'b' },
+      }),
+    );
+    const r = await cli(['blend', 'tricky.json', '--out', 'tricky']);
+    expect(r.code, r.stderr).toBe(0);
+    const md = await readFile(join(tmp, 'tricky', 'DESIGN.md'), 'utf8');
+    expect(md).toContain('name: "Costs $& and $$ \\"quoted\\""');
+    expect(md).toContain('# Design System: Costs $& and $$ "quoted"');
+    await expectValid(join(tmp, 'tricky'));
+  });
+
   it('rejects a selection that is not a blend', async () => {
     await writeFile(
       join(tmp, 'bad.json'),

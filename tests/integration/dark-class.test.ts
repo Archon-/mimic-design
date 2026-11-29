@@ -58,6 +58,18 @@ describe('--dark class', () => {
     expect(bg && rgbToOklch(bg).l).toBeLessThan(0.4);
   });
 
+  it('renders a theme declared with plain selectors that keeps the page background', async () => {
+    const { raw } = await acquire(options('/class-roles/', 'class'));
+    const captures = raw.pages[0]?.captures ?? [];
+    expect(captures[0]?.data.stylesheets.classDarkRules).toBeGreaterThan(0);
+    expect(captures.map((c) => c.themeTrigger ?? 'media')).toEqual(['media', 'class']);
+    const analysis = buildAnalysis(raw);
+    const dark = analysis.themes.schemes.find((s) => s.scheme === 'dark');
+    expect(analysis.themes.darkMode).toBe('class');
+    expect(dark?.source).toBe('rendered');
+    expect(dark?.primary).not.toBe(analysis.themes.schemes[0]?.primary);
+  });
+
   it('warns instead of guessing when no class-based theme is declared', async () => {
     const { raw } = await acquire(options('/basic/', 'class'));
     expect(raw.pages[0]?.captures).toHaveLength(1);

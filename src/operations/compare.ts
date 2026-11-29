@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { ManifestSchema } from '../schemas/manifest.ts';
 import type { Analysis } from '../schemas/analysis.ts';
 import { deltaE, parseColor } from '../utils/color.ts';
@@ -47,11 +47,26 @@ function coverage(a: { v: number; w: number }[], b: number[], tolerance: number)
 }
 
 /** Symmetric overlap of two numeric sets (Jaccard with tolerance). */
-function overlap(a: number[], b: number[], tolerance: number): number {
-  if (a.length === 0 && b.length === 0) return 1;
-  const matched = a.filter((x) => b.some((y) => Math.abs(x - y) <= tolerance)).length;
-  const union = a.length + b.length - matched;
-  return union === 0 ? 1 : matched / union;
+export function overlap(a: number[], b: number[], tolerance: number): number {
+  const left = [...new Set(a)].sort((x, y) => x - y);
+  const right = [...new Set(b)].sort((x, y) => x - y);
+  if (left.length === 0 && right.length === 0) return 1;
+  // One-to-one matching on sorted values, so a value counts at most once and the score is
+  // the same whichever side is the reference.
+  let i = 0;
+  let j = 0;
+  let matched = 0;
+  while (i < left.length && j < right.length) {
+    const x = left[i] ?? 0;
+    const y = right[j] ?? 0;
+    if (Math.abs(x - y) <= tolerance) {
+      matched++;
+      i++;
+      j++;
+    } else if (x < y) i++;
+    else j++;
+  }
+  return matched / (left.length + right.length - matched);
 }
 
 function relative(a: number, b: number): number {
@@ -343,6 +358,13 @@ export function compareAnalyses(
   };
 }
 
+/** Resolve a manifest path, refusing anything that leaves the output directory. */
+function inside(dir: string, relative: string): string | null {
+  const base = resolve(dir);
+  const target = resolve(base, relative);
+  return target.startsWith(`${base}${sep}`) ? target : null;
+}
+
 /** Screenshot similarity per viewport and colour scheme present in both output directories. */
 export async function compareScreenshots(
   referenceDir: string,
@@ -359,9 +381,9 @@ export async function compareScreenshots(
   for (const shot of a) {
     const other = b.find((s) => s.viewport === shot.viewport && s.colorScheme === shot.colorScheme);
     if (!other) continue;
-    const fileA = join(referenceDir, shot.path);
-    const fileB = join(implementationDir, other.path);
-    if (!existsSync(fileA) || !existsSync(fileB)) continue;
+    const fileA = inside(referenceDir, shot.path);
+    const fileB = inside(implementationDir, other.path);
+    if (!fileA || !fileB || !existsSync(fileA) || !existsSync(fileB)) continue;
     const sim = compareRasters(
       decodePng(await readFile(fileA), shot.path),
       decodePng(await readFile(fileB), other.path),

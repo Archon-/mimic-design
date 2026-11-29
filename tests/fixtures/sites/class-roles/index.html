@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture Class Roles</title>
+    <style>
+      /* Fixture "class-roles": the dark theme is declared with plain selectors, not custom
+   properties, and it keeps the page background while changing text and button colours. */
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #111827;
+        font: 16px/1.5 sans-serif;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 32px;
+      }
+      button {
+        background: #2563eb;
+        color: #ffffff;
+        border: 0;
+        padding: 8px 16px;
+        border-radius: 8px;
+      }
+      html.dark body {
+        color: #f9fafb;
+      }
+      html.dark button {
+        background: #f59e0b;
+        color: #111827;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Class roles</h1>
+      <p>Text and buttons change in the dark theme; the page background stays white.</p>
+      <button>Action</button>
+    </main>
+  </body>
+</html>

@@ -8,7 +8,7 @@ import {
   blendAnalyses,
   resolveAssignments,
 } from '../../src/operations/blend.ts';
-import { compareAnalyses } from '../../src/operations/compare.ts';
+import { compareAnalyses, overlap } from '../../src/operations/compare.ts';
 import { analyzeScreenshots } from '../../src/operations/screenshots.ts';
 import {
   parseFrontMatter,
@@ -75,6 +75,18 @@ describe('design system sources', () => {
     expect(systemFromTokens(tokens, 't').colors).not.toContain(token.$value.hex);
   });
 
+  it('reads colour tokens that only have sRGB components', () => {
+    const tree = {
+      $type: 'color',
+      red: { $value: { colorSpace: 'srgb', components: [1, 0, 0] } },
+    };
+    expect(systemFromTokens(tree, 't').colors).toEqual(['#ff0000']);
+  });
+
+  it('refuses a token file that is not a DTCG tree', () => {
+    expect(() => systemFromTokens([], 't')).toThrow(/not a valid DTCG token file/);
+  });
+
   it('refuses a DESIGN.md without front matter', () => {
     expect(() => systemFromDesignMd('# nothing', 'x')).toThrow(/front matter/);
   });
@@ -118,6 +130,18 @@ describe('audit', () => {
     ).toBe('info');
   });
 
+  it('counts every off-system value even when findings are truncated', () => {
+    const impl = clone();
+    impl.spacing.scale = [
+      { value: 13, count: 9, share: 0.5 },
+      { value: 29, count: 2, share: 0.1 },
+    ];
+    const system = { ...systemFromAnalysis(base, 's'), spacing: [8], spacingBase: 8 };
+    const report = auditImplementation(impl, system, { maxFindings: 1 });
+    expect(report.findings.filter((f) => f.category === 'spacing')).toHaveLength(1);
+    expect(report.categories.find((c) => c.category === 'spacing')?.offSystem).toBe(2);
+  });
+
   it('skips categories the system does not define', () => {
     const empty = { ...systemFromAnalysis(base, 'e'), colors: [], radii: [] };
     const report = auditImplementation(base, empty);
@@ -131,6 +155,13 @@ describe('compare', () => {
     const report = compareAnalyses(base, clone(), { reference: 'a', implementation: 'b' });
     expect(report.overall).toBe(1);
     expect(report.sections.every((s) => s.details.length === 0)).toBe(true);
+  });
+
+  it('matches tolerant values one to one, the same from either side', () => {
+    expect(overlap([8, 8.5], [8, 24], 0.5)).toBeCloseTo(1 / 3);
+    expect(overlap([8, 24], [8, 8.5], 0.5)).toBeCloseTo(1 / 3);
+    expect(overlap([8, 8, 16], [16, 8], 0.5)).toBe(1);
+    expect(overlap([], [], 0.5)).toBe(1);
   });
 
   it('names what differs', () => {

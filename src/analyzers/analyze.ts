@@ -206,7 +206,14 @@ export function buildAnalysis(raw: RawCapture, options: AnalyzeOptions = {}): An
       scheme: 'dark',
     });
     const darkBg = lightValue('color.dark.background', darkInferences);
-    if (darkBg && darkBg !== schemes[0]?.background) {
+    const darkFg = lightValue('color.dark.foreground', darkInferences);
+    const darkPrimary = lightValue('color.dark.primary', darkInferences);
+    const light = schemes[0];
+    const changed =
+      (darkBg !== null && darkBg !== light?.background) ||
+      (darkFg !== null && darkFg !== light?.foreground) ||
+      (darkPrimary !== null && darkPrimary !== light?.primary);
+    if (darkBg && changed) {
       inferences.push(...darkInferences);
       darkMode = raw.pages.some((pg) =>
         pg.captures.some((c) => c.colorScheme === 'dark' && c.themeTrigger === 'class'),

@@ -65,9 +65,16 @@ export function decodePng(file: Buffer, label = 'image'): Raster {
   if (channels === undefined) {
     throw new MimicError('ARTIFACT_INVALID', `${label}: unsupported PNG colour type.`);
   }
-  const raw = inflateSync(Buffer.concat(idat));
   const stride = width * channels;
-  if (raw.length < (stride + 1) * height) {
+  const expected = (stride + 1) * height;
+  let raw: Buffer;
+  try {
+    // Bound the output by the declared size so a small file cannot expand to gigabytes.
+    raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
+  } catch {
+    throw new MimicError('ARTIFACT_INVALID', `${label}: corrupt or oversized image data.`);
+  }
+  if (raw.length !== expected) {
     throw new MimicError('ARTIFACT_INVALID', `${label}: truncated image data.`);
   }
   const pixels = new Uint8Array(stride * height);
