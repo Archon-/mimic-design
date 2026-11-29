@@ -62,6 +62,66 @@ node mimic.mjs inspect manifest.warnings
 Prints one section of `analysis.json` (or of `manifest` or `tokens`) as JSON, so an agent can
 read what it needs without loading the whole file.
 
+## compare
+
+```bash
+node mimic.mjs compare <reference-dir> <implementation-dir> [--no-screenshots] [--min <0-1>] [--json]
+```
+
+Diffs two analyses (output directories or `analysis.json` files) without opening a browser:
+colours, typography, spacing, shapes, layout, motion and components. Each section gets a score
+from 0 to 1 and a list of concrete differences. When both directories have screenshots, it adds a
+coarse similarity per viewport and colour scheme. `--min` exits 1 when the overall match is
+below the value. Analyze the implementation first, for example with `--out .mimic/implementation`.
+
+## audit
+
+```bash
+node mimic.mjs audit <implementation-dir> --against <system> [--strict] [--json]
+```
+
+Lists colours, font families, font sizes, spacing values and radii that the implementation uses
+and the design system does not define. `--against` accepts a `DESIGN.md`, a `tokens.json`, an
+`analysis.json` or an output directory (read from its `tokens.json`, so rejected tokens are
+excluded). Each category reports the share of usage that sits on the system. `--strict` exits 1
+when any value breaks it. Tune matching with `--color-tolerance` (OKLab distance, default
+0.025), `--px-tolerance` (default 0.5) and `--max-findings` (default 10 per category).
+
+## blend
+
+```bash
+node mimic.mjs blend <selection.json> [--out <dir>] [--force] [--json]
+```
+
+Builds one design system from sections of several analyses. The selection file names the
+sources and assigns each section (`colors`, `typography`, `spacing`, `shapes`, `effects`,
+`motion`, `layout`, `components`) to one of them:
+
+```json
+{
+  "name": "Site A colours, Site B type",
+  "sources": { "a": "./.mimic/a", "b": "./.mimic/b" },
+  "default": "a",
+  "use": { "typography": "b" }
+}
+```
+
+Paths are relative to the selection file. Every section needs a source and at least two sources
+must be used. Nothing is re-measured. The output (default `.mimic-blend`) has the usual
+artifacts plus `blend.json` and a Blend Provenance section in `DESIGN.md`.
+
+## screenshots
+
+```bash
+node mimic.mjs screenshots <file.png…> [--out <dir>] [--force] [--json]
+```
+
+Estimates a colour system from 1 to 8 PNG screenshots when no browser can be used. Only colours
+are estimated, from pixels; typography, spacing, shapes and layout are not analysed. Every token
+is marked `inferred` with a confidence of 0.4 or lower, and the manifest records `screenshots`
+as the acquisition method. PNG files must be non-interlaced with 8 bits per channel, which is
+what browsers and screenshot tools write.
+
 ## validate
 
 ```bash

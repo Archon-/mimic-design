@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/Archon-/mimic-design/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Archon-/mimic-design/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-6B6B76"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-F2452B"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-F2452B"></a>
   <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-5FA04E?logo=nodedotjs&logoColor=white">
   <a href="https://agentskills.io/"><img alt="Agent Skill" src="https://img.shields.io/badge/Agent%20Skill-agentskills.io-6B6B76"></a>
   <a href="https://www.designtokens.org/TR/2025.10/format/"><img alt="Design tokens: DTCG 2025.10" src="https://img.shields.io/badge/tokens-DTCG%202025.10-6B6B76"></a>
@@ -29,8 +29,9 @@ type scale, spacing, radii, shadows, motion, layout and components. You get W3C 
 CSS custom properties and a `DESIGN.md` that your agent can build from.
 
 > [!NOTE]
-> Mimic Design is at version 0.1.0. Analyze, Extract, Document and a basic Export are
-> implemented and tested. Compare, Audit and Blend are planned (see [TASKS.md](TASKS.md)).
+> Mimic Design is at version 0.2.0. Analyze, Extract, Document, Export, Compare, Audit and Blend
+> are implemented and tested, plus a colour estimate from screenshots. Tailwind, shadcn and Figma
+> exporters and a few extraction improvements are still planned (see [TASKS.md](TASKS.md)).
 
 ## 🤔 Why
 
@@ -121,8 +122,12 @@ The [basic-fixture example](examples/basic-fixture) has a complete run: the gene
 | Accessibility signals: WCAG contrast, small text, focus rules, reduced motion                                                         | ✅ Implemented |
 | Exports: DTCG `tokens.json`, `tokens.css`, design.md-format `DESIGN.md`, guarded copy into your project                               | ✅ Implemented |
 | Fallback through Playwright MCP or Chrome DevTools MCP (`collector.js` + `ingest`)                                                    | ✅ Implemented |
-| Screenshot-only workflow (template and instructions, no automatic extraction)                                                         | 🧭 Guided      |
-| Blend, Compare, Audit, Tailwind, shadcn and Figma exporters                                                                           | 🗓️ Planned     |
+| Compare an implementation with a reference: measured differences per section, plus coarse screenshot similarity                       | ✅ Implemented |
+| Audit an implementation against `DESIGN.md`, `tokens.json` or an analysis: off-system colours, fonts, sizes, spacing and radii        | ✅ Implemented |
+| Blend sections of several analyses into one system, with provenance per section                                                       | ✅ Implemented |
+| Colour estimate from PNG screenshots when no browser is available (colours only, labelled as estimated)                               | ✅ Implemented |
+| Screenshot-only workflow for everything else (template and instructions)                                                              | 🧭 Guided      |
+| Tailwind, shadcn and Figma exporters                                                                                                  | 🗓️ Planned     |
 
 ## 💬 Example prompts
 
@@ -238,9 +243,9 @@ see [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
-Next up: Compare (screenshot similarity plus token diffs), Audit (your implementation against
-`DESIGN.md`), Blend (several references in one system), Tailwind, shadcn and Figma exporters,
-opt-in probing of interaction states, and a tagged release. The full backlog is in
+Next up: Tailwind, shadcn and Figma exporters, opt-in probing of interaction states, rendering
+of class-based dark themes, reading cross-origin stylesheets through the policy proxy, and a
+tagged release. The full backlog is in
 [TASKS.md](TASKS.md).
 
 ## 📚 Documentation

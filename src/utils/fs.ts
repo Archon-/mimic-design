@@ -11,6 +11,7 @@ export const OWNED_ENTRIES = new Set([
   'tokens.json',
   'tokens.css',
   'DESIGN.md',
+  'blend.json',
   'raw',
   'screenshots',
   '.gitignore',

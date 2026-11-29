@@ -67,7 +67,9 @@ used.
 ## Screenshot-only analysis
 
 When no browser is available, ask for desktop and mobile screenshots (and dark mode if
-relevant). Then:
+relevant). For a quick colour estimate from PNG files, run `mimic.mjs screenshots <png…>` (see
+[operations.md](operations.md)); it estimates colours only. For everything else, or for other
+image formats:
 
 1. Copy `assets/DESIGN.template.md` to `.mimic/DESIGN.md` (create `.mimic/` if needed).
 2. Fill it from what you see. Every value is **observed** or **inferred** and approximate:

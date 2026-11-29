@@ -17,7 +17,6 @@ import { discoverScreenshots, runAnalysis, writeArtifacts } from '../pipeline.ts
 import { flattenTokens, validateTokens } from '../schemas/dtcg.ts';
 import { ManifestSchema } from '../schemas/manifest.ts';
 import {
-  ACQUISITION_METHODS,
   CollectorResultSchema,
   RawCaptureSchema,
   type AcquisitionMethod,
@@ -105,7 +104,7 @@ export async function ingestCommand(argv: string[], print: Print): Promise<numbe
       HELP.ingest,
     );
   const method = values.method as AcquisitionMethod;
-  if (!ACQUISITION_METHODS.includes(method) || method === 'playwright') {
+  if (!['playwright-mcp', 'chrome-devtools-mcp', 'other-browser'].includes(method)) {
     throw new MimicError(
       'INVALID_ARGUMENT',
       '--method must be playwright-mcp, chrome-devtools-mcp or other-browser.',
@@ -490,6 +489,10 @@ Commands:
   export                   Regenerate tokens.css; copy DESIGN.md/tokens to a project (guarded)
   validate                 Validate artifacts in an output directory
   inspect [section]        Print one section of analysis.json (token-efficient)
+  compare <ref> <impl>     Measured differences between a reference and an implementation
+  audit <impl> --against   Check an implementation against a design system
+  blend <selection.json>   Combine sections of several analyses into one system
+  screenshots <png…>       Estimate a colour system from screenshots (no browser)
   doctor                   Check Node, Playwright, Chromium and Impeccable
   help [command]           Show help
 
@@ -537,6 +540,55 @@ Run "node mimic.mjs <command> --help" for command options.`,
 
   Sections: colors, typography, spacing, shapes, effects, motion, layout, responsive,
   components, accessibility, themes, inferences, warnings, manifest, tokens.`,
+  compare: `Usage: node mimic.mjs compare <reference-dir> <implementation-dir> [options]
+
+  Diffs two analyses (output directories or analysis.json files): colours, typography, spacing,
+  shapes, layout, motion and components, plus a coarse screenshot similarity per viewport.
+  Works offline on existing analyses; analyze the implementation first.
+
+  --no-screenshots         Skip screenshot similarity
+  --min <0-1>              Exit 1 when the overall match is below this value
+  --json                   Print the report as JSON`,
+  audit: `Usage: node mimic.mjs audit <implementation-dir> --against <design system> [options]
+
+  Lists the colours, font families, font sizes, spacing values and radii an implementation uses
+  that the design system does not define. The system can be an output directory, tokens.json,
+  analysis.json or a DESIGN.md. Tokens marked rejected are not part of the system.
+
+  --against <path>         The design system to check against (required)
+  --strict                 Exit 1 when any off-system value is found
+  --color-tolerance <n>    OKLab distance counted as the same colour (default 0.025)
+  --px-tolerance <n>       Pixel tolerance for sizes, spacing and radii (default 0.5)
+  --max-findings <n>       Findings kept per category (default 10)
+  --json                   Print the report as JSON`,
+  blend: `Usage: node mimic.mjs blend <selection.json> [options]
+
+  Builds one design system from sections of several analyses. The selection file:
+
+    {
+      "name": "Site A colours, Site B type",
+      "sources": { "a": "./.mimic/a", "b": "./.mimic/b" },
+      "use": { "typography": "b" },
+      "default": "a"
+    }
+
+  Sections: colors, typography, spacing, shapes, effects, motion, layout, components. Every
+  section needs a source ("use" or "default"), and at least two sources must be used. Paths are
+  relative to the selection file. The result records which source each section came from
+  (blend.json and a Blend Provenance section in DESIGN.md). Nothing is re-measured.
+
+  --out, -o <dir>          Output directory (default .mimic-blend)
+  --force                  Replace an existing analysis in --out
+  --json                   Print provenance and manifest as JSON`,
+  screenshots: `Usage: node mimic.mjs screenshots <file.png…> [options]
+
+  Estimates a colour system from 1 to 8 PNG screenshots when no browser can be used. Only colours
+  are estimated (from pixels); typography, spacing, shapes and layout are not analysed. Every
+  token is marked inferred with confidence 0.4 or lower.
+
+  --out, -o <dir>          Output directory (default .mimic)
+  --force                  Replace an existing analysis in --out
+  --json                   Print the manifest as JSON`,
   doctor: `Usage: node mimic.mjs doctor [--json]
 
   Reports Node.js, Playwright and Chromium availability, setup commands, and Impeccable presence.`,

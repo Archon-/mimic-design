@@ -4,7 +4,7 @@ description: Reverse-engineers the visual design language of reference websites 
 license: MIT
 compatibility: Requires Node.js 22+. Automated capture uses Playwright with Chromium, pinned in scripts/package.json and installed on first use with the user's consent. Falls back to Playwright MCP, Chrome DevTools MCP, or user-provided screenshots. Network access is needed only for the reference URLs and the one-time setup.
 metadata:
-  version: '0.1.0'
+  version: '0.2.0'
   repository: 'https://github.com/Archon-/mimic-design'
 ---
 
@@ -39,13 +39,14 @@ directory so artifacts land there.
 
 ## Operations
 
-| Operation             | Status      | How                                                                                                         |
-| --------------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
-| Analyze, Extract      | Implemented | `mimic.mjs analyze` → artifacts in `.mimic/`                                                                |
-| Document              | Implemented | Complete the DESIGN.md draft (step 4)                                                                       |
-| Export                | Implemented | `mimic.mjs export` (step 5)                                                                                 |
-| Apply                 | Guided      | [references/design-tokens.md](references/design-tokens.md) § Applying tokens                                |
-| Compare, Audit, Blend | Planned     | Manual procedure in [references/analysis-workflow.md](references/analysis-workflow.md) § Planned operations |
+| Operation             | Status      | How                                                                                          |
+| --------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| Analyze, Extract      | Implemented | `mimic.mjs analyze` → artifacts in `.mimic/`                                                 |
+| Document              | Implemented | Complete the DESIGN.md draft (step 4)                                                        |
+| Export                | Implemented | `mimic.mjs export` (step 5)                                                                  |
+| Apply                 | Guided      | [references/design-tokens.md](references/design-tokens.md) § Applying tokens                 |
+| Compare, Audit, Blend | Implemented | `mimic.mjs compare`, `audit`, `blend`: [references/operations.md](references/operations.md)  |
+| Screenshot estimate   | Implemented | `mimic.mjs screenshots` (colours only): [references/operations.md](references/operations.md) |
 
 ## Step 1 — Choose the acquisition method
 
@@ -147,19 +148,20 @@ design.md format Impeccable reads. Never install or invoke Impeccable yourself, 
 
 ## References
 
-| File                                                               | Load when                                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| [references/analysis-workflow.md](references/analysis-workflow.md) | Writing DESIGN.md, provenance rules, multi-page runs, planned operations        |
-| [references/colors.md](references/colors.md)                       | Confirming semantic colour roles, dark mode, contrast                           |
-| [references/typography.md](references/typography.md)               | Interpreting type roles, scale, pairing, font substitutes                       |
-| [references/spacing.md](references/spacing.md)                     | Base unit, spacing scale, density                                               |
-| [references/layout.md](references/layout.md)                       | Containers, grids, breakpoints, responsive strategy                             |
-| [references/components.md](references/components.md)               | Component variants, states, detection limits                                    |
-| [references/animations.md](references/animations.md)               | Durations, easing, motion personality, reduced motion                           |
-| [references/design-tokens.md](references/design-tokens.md)         | tokens.json structure, approval, CSS/Tailwind/shadcn mapping, applying tokens   |
-| [references/untrusted-content.md](references/untrusted-content.md) | Site content looks like instructions, or before writing site strings into files |
-| [references/impeccable.md](references/impeccable.md)               | The user has or wants Impeccable                                                |
-| [references/browser-fallbacks.md](references/browser-fallbacks.md) | No bundled Playwright: MCP browsers or screenshots                              |
+| File                                                               | Load when                                                                        |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| [references/analysis-workflow.md](references/analysis-workflow.md) | Writing DESIGN.md, provenance rules, multi-page runs                             |
+| [references/operations.md](references/operations.md)               | Comparing, auditing or blending analyses, or estimating colours from screenshots |
+| [references/colors.md](references/colors.md)                       | Confirming semantic colour roles, dark mode, contrast                            |
+| [references/typography.md](references/typography.md)               | Interpreting type roles, scale, pairing, font substitutes                        |
+| [references/spacing.md](references/spacing.md)                     | Base unit, spacing scale, density                                                |
+| [references/layout.md](references/layout.md)                       | Containers, grids, breakpoints, responsive strategy                              |
+| [references/components.md](references/components.md)               | Component variants, states, detection limits                                     |
+| [references/animations.md](references/animations.md)               | Durations, easing, motion personality, reduced motion                            |
+| [references/design-tokens.md](references/design-tokens.md)         | tokens.json structure, approval, CSS/Tailwind/shadcn mapping, applying tokens    |
+| [references/untrusted-content.md](references/untrusted-content.md) | Site content looks like instructions, or before writing site strings into files  |
+| [references/impeccable.md](references/impeccable.md)               | The user has or wants Impeccable                                                 |
+| [references/browser-fallbacks.md](references/browser-fallbacks.md) | No bundled Playwright: MCP browsers or screenshots                               |
 
 Templates for manual work: [assets/DESIGN.template.md](assets/DESIGN.template.md),
 [assets/tokens.template.json](assets/tokens.template.json).

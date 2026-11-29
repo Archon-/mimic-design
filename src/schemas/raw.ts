@@ -174,6 +174,9 @@ export const ACQUISITION_METHODS = [
   'playwright-mcp',
   'chrome-devtools-mcp',
   'other-browser',
+  /** Derived without a browser: a blend of analyses or an estimate from screenshots. */
+  'blend',
+  'screenshots',
 ] as const;
 export type AcquisitionMethod = (typeof ACQUISITION_METHODS)[number];
 

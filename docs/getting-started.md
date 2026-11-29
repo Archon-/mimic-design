@@ -43,7 +43,7 @@ On the first run the agent checks its tools with `doctor`. A fresh install repor
 browser runtime is missing:
 
 ```text
-mimic-design 0.1.0
+mimic-design 0.2.0
 node 24.21.0 (ok)
 playwright: not installed
 chromium: no

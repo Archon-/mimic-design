@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { lint } from '@google/design.md/linter';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SCHEMA_VERSION, TOOL_VERSION } from '../../src/version.ts';
 import { startFixtureServer, type FixtureServer } from '../helpers/server.ts';
 
 /** End-to-end smoke test of the distributed artifact: the bundled skill CLI. */
@@ -82,8 +83,8 @@ describe('mimic.mjs end to end', () => {
   it('writes a manifest with provenance', async () => {
     const m = JSON.parse(await readFile(join(out, 'manifest.json'), 'utf8')) as Record<string, any>;
     expect(m).toMatchObject({
-      schemaVersion: '1.0.0',
-      tool: { name: 'mimic-design', version: '0.1.0' },
+      schemaVersion: SCHEMA_VERSION,
+      tool: { name: 'mimic-design', version: TOOL_VERSION },
       acquisition: 'playwright',
       primaryViewport: 'desktop',
       colorSchemes: ['light'],

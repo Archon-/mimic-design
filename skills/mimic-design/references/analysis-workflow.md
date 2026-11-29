@@ -81,15 +81,7 @@ front matter and the Colors section together, and run `mimic.mjs export`.
 DESIGN.md front matter (`name`, `colors.primary`), section order and pending placeholders.
 Exit code 1 means errors; warnings for a finished document should be zero.
 
-## Planned operations (manual procedure for now)
+## Compare, Audit and Blend
 
-- **Compare** an implementation with a reference: analyze both into separate directories
-  (`--out .mimic/reference`, `--out .mimic/implementation`), then compare
-  `inspect colors.palette`, `typography.roles`, `spacing`, `shapes` and the screenshots side by
-  side. Report measured differences first, visual impressions second.
-- **Audit** an implementation against its DESIGN.md: analyze the implementation and list values
-  that are not in the documented tokens (off-palette colours, radii, spacing steps, type styles).
-- **Blend** several references: analyze each into its own directory, let the user choose which
-  characteristics come from which reference (for example colour from A, typography from B), and
-  write one DESIGN.md that records the provenance of every choice. Check that the combination is
-  coherent (contrast, type pairing, density).
+These are implemented as commands that work on existing analyses. See
+[operations.md](operations.md) for the procedures, options and what each report means.

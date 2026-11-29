@@ -5,8 +5,9 @@
 This document records product requirements, architecture, and the decisions behind them.
 It is kept in sync with the implementation; when the two disagree, fix one of them.
 
-Status: **MVP (v0.1.0)**. Analyze, Extract, Document and basic Export are implemented.
-Blend, Compare, Apply and Audit are planned (see [TASKS.md](TASKS.md)).
+Status: **v0.2.0**. Analyze, Extract, Document and basic Export are implemented, and so are
+Blend, Compare, Audit and a screenshot colour estimate, which run offline on existing analyses.
+Apply is a documented workflow (see [TASKS.md](TASKS.md)).
 
 ---
 
@@ -35,16 +36,16 @@ Give developers and agents a portable Agent Skill that:
 
 ### MVP scope
 
-| Operation | Status                        | Notes                                                         |
-| --------- | ----------------------------- | ------------------------------------------------------------- |
-| Analyze   | Implemented                   | `mimic.mjs analyze` + skill workflow                          |
-| Extract   | Implemented                   | Deterministic token candidates with provenance and confidence |
-| Document  | Implemented                   | Draft `DESIGN.md` + agent enrichment workflow                 |
-| Export    | Implemented (basic)           | DTCG `tokens.json`, `tokens.css`, guarded `DESIGN.md` export  |
-| Blend     | Planned                       | Multiple references, user selects characteristics             |
-| Compare   | Planned                       | Screenshot similarity and measured diffs                      |
-| Apply     | Planned (documented workflow) | Agent applies tokens to an existing project                   |
-| Audit     | Planned                       | Implementation vs documented system                           |
+| Operation | Status                        | Notes                                                                 |
+| --------- | ----------------------------- | --------------------------------------------------------------------- |
+| Analyze   | Implemented                   | `mimic.mjs analyze` + skill workflow                                  |
+| Extract   | Implemented                   | Deterministic token candidates with provenance and confidence         |
+| Document  | Implemented                   | Draft `DESIGN.md` + agent enrichment workflow                         |
+| Export    | Implemented (basic)           | DTCG `tokens.json`, `tokens.css`, guarded `DESIGN.md` export          |
+| Blend     | Implemented                   | `mimic.mjs blend`: sections of several analyses, provenance kept      |
+| Compare   | Implemented                   | `mimic.mjs compare`: measured diffs plus coarse screenshot similarity |
+| Apply     | Planned (documented workflow) | Agent applies tokens to an existing project                           |
+| Audit     | Implemented                   | `mimic.mjs audit`: implementation vs tokens, DESIGN.md or analysis    |
 
 ---
 

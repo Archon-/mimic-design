@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.1.0).
+// GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.2.0).
 // Self-contained Mimic Design CLI. Runtime dependency: playwright (see package.json).
 
 var __defProp = Object.defineProperty;
@@ -29,8 +29,8 @@ var TOOL_VERSION, SCHEMA_VERSION, TOOL_NAME, DTCG_EXTENSION_KEY;
 var init_version = __esm({
   "src/version.ts"() {
     "use strict";
-    TOOL_VERSION = "0.1.0";
-    SCHEMA_VERSION = "1.0.0";
+    TOOL_VERSION = "0.2.0";
+    SCHEMA_VERSION = "1.1.0";
     TOOL_NAME = "mimic-design";
     DTCG_EXTENSION_KEY = "design.mimic";
   }
@@ -3482,7 +3482,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve3) {
+function isRecursive(inst, stack, resolve5) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -3492,7 +3492,7 @@ function isRecursive(inst, stack, resolve3) {
   let result = NONE;
   const check = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve3);
+      const answer = isRecursive(child, stack, resolve5);
       if (answer > result)
         result = answer;
     }
@@ -3503,7 +3503,7 @@ function isRecursive(inst, stack, resolve3) {
       const desc = Object.getOwnPropertyDescriptor(sh, key2);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve3) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -3567,7 +3567,7 @@ function isRecursive(inst, stack, resolve3) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve3 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -6293,6 +6293,15 @@ function record(keyType, valueType, params) {
     keyType,
     valueType,
     ...util_exports.normalizeParams(params)
+  });
+}
+function partialRecord(keyType, valueType, params) {
+  return new ZodRecord({
+    type: "record",
+    keyType,
+    valueType,
+    ...util_exports.normalizeParams(params),
+    partial: true
   });
 }
 var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
@@ -9335,9 +9344,9 @@ function estimateScaleRatio(sizes) {
   }
   const m = median(ratios);
   if (m === null || m <= 1) return { ratio: null, confidence: 0 };
-  const mean = ratios.reduce((s, r) => s + r, 0) / ratios.length;
-  const sd = Math.sqrt(ratios.reduce((s, r) => s + (r - mean) ** 2, 0) / ratios.length);
-  const confidence = Math.max(0, Math.min(1, 1 - sd / (mean - 1 + 1e-6) / 2));
+  const mean2 = ratios.reduce((s, r) => s + r, 0) / ratios.length;
+  const sd = Math.sqrt(ratios.reduce((s, r) => s + (r - mean2) ** 2, 0) / ratios.length);
+  const confidence = Math.max(0, Math.min(1, 1 - sd / (mean2 - 1 + 1e-6) / 2));
   return { ratio: round(m, 3), confidence: round(confidence, 2) };
 }
 function extractTypography(elements, captures) {
@@ -10424,7 +10433,10 @@ var ACQUISITION_METHODS = [
   "playwright",
   "playwright-mcp",
   "chrome-devtools-mcp",
-  "other-browser"
+  "other-browser",
+  /** Derived without a browser: a blend of analyses or an estimate from screenshots. */
+  "blend",
+  "screenshots"
 ];
 var RawCaptureSchema = object({
   schemaVersion: string2(),
@@ -10907,11 +10919,11 @@ function collectPage(options) {
     const add = (kind, value, unit) => {
       const n = Number(value) * (unit === "px" ? 1 : 16);
       if (!Number.isFinite(n) || n <= 0 || n > 1e4) return;
-      const px3 = Math.round(n * 100) / 100;
-      const key2 = `${kind}:${px3}`;
+      const px5 = Math.round(n * 100) / 100;
+      const key2 = `${kind}:${px5}`;
       const entry = breakpointCounts.get(key2);
       if (entry) entry.count++;
-      else breakpointCounts.set(key2, { px: px3, kind, count: 1 });
+      else breakpointCounts.set(key2, { px: px5, kind, count: 1 });
     };
     const lower = text.toLowerCase();
     for (const m of lower.matchAll(/\(\s*(min|max)-width\s*:\s*([\d.]+)(px|em|rem)\s*\)/g)) {
@@ -11406,7 +11418,7 @@ async function startPolicyProxy(options) {
   const context = { allowPrivate: options.allowPrivate, allowLoopback: options.allowLoopback };
   const blocked = [];
   const sockets = /* @__PURE__ */ new Set();
-  async function resolve3(host) {
+  async function resolve5(host) {
     const bare = host.replace(/^\[|\]$/g, "");
     try {
       const classes = await classifyHost(bare, resolver);
@@ -11438,7 +11450,7 @@ async function startPolicyProxy(options) {
       res.writeHead(400).end();
       return;
     }
-    void resolve3(url.hostname).then((r) => {
+    void resolve5(url.hostname).then((r) => {
       if (!r.allowed || !r.address) {
         reject(url.host, r.reason);
         res.writeHead(403, { "X-Mimic-Blocked": r.reason, "Content-Type": "text/plain" }).end("Blocked by Mimic Design network policy");
@@ -11480,7 +11492,7 @@ async function startPolicyProxy(options) {
     }
     const host = m[1] ?? "";
     const port2 = Number(m[2]);
-    void resolve3(host).then((r) => {
+    void resolve5(host).then((r) => {
       if (!r.allowed || !r.address) {
         reject(target, r.reason);
         client.end(`HTTP/1.1 403 Forbidden\r
@@ -11802,7 +11814,7 @@ async function settle2(page, limits) {
     page.evaluate(async () => {
       await document.fonts.ready;
     }),
-    new Promise((resolve3) => setTimeout(resolve3, 3e3))
+    new Promise((resolve5) => setTimeout(resolve5, 3e3))
   ]).catch(() => void 0);
 }
 async function takeScreenshot(page, options, pageIndex, viewport, scheme, screenshots) {
@@ -12372,6 +12384,7 @@ var OWNED_ENTRIES = /* @__PURE__ */ new Set([
   "tokens.json",
   "tokens.css",
   "DESIGN.md",
+  "blend.json",
   "raw",
   "screenshots",
   ".gitignore"
@@ -12820,7 +12833,7 @@ async function ingestCommand(argv, print) {
       HELP.ingest
     );
   const method = values.method;
-  if (!ACQUISITION_METHODS.includes(method) || method === "playwright") {
+  if (!["playwright-mcp", "chrome-devtools-mcp", "other-browser"].includes(method)) {
     throw new MimicError(
       "INVALID_ARGUMENT",
       "--method must be playwright-mcp, chrome-devtools-mcp or other-browser."
@@ -13149,6 +13162,10 @@ Commands:
   export                   Regenerate tokens.css; copy DESIGN.md/tokens to a project (guarded)
   validate                 Validate artifacts in an output directory
   inspect [section]        Print one section of analysis.json (token-efficient)
+  compare <ref> <impl>     Measured differences between a reference and an implementation
+  audit <impl> --against   Check an implementation against a design system
+  blend <selection.json>   Combine sections of several analyses into one system
+  screenshots <png…>       Estimate a colour system from screenshots (no browser)
   doctor                   Check Node, Playwright, Chromium and Impeccable
   help [command]           Show help
 
@@ -13196,6 +13213,55 @@ Run "node mimic.mjs <command> --help" for command options.`,
 
   Sections: colors, typography, spacing, shapes, effects, motion, layout, responsive,
   components, accessibility, themes, inferences, warnings, manifest, tokens.`,
+  compare: `Usage: node mimic.mjs compare <reference-dir> <implementation-dir> [options]
+
+  Diffs two analyses (output directories or analysis.json files): colours, typography, spacing,
+  shapes, layout, motion and components, plus a coarse screenshot similarity per viewport.
+  Works offline on existing analyses; analyze the implementation first.
+
+  --no-screenshots         Skip screenshot similarity
+  --min <0-1>              Exit 1 when the overall match is below this value
+  --json                   Print the report as JSON`,
+  audit: `Usage: node mimic.mjs audit <implementation-dir> --against <design system> [options]
+
+  Lists the colours, font families, font sizes, spacing values and radii an implementation uses
+  that the design system does not define. The system can be an output directory, tokens.json,
+  analysis.json or a DESIGN.md. Tokens marked rejected are not part of the system.
+
+  --against <path>         The design system to check against (required)
+  --strict                 Exit 1 when any off-system value is found
+  --color-tolerance <n>    OKLab distance counted as the same colour (default 0.025)
+  --px-tolerance <n>       Pixel tolerance for sizes, spacing and radii (default 0.5)
+  --max-findings <n>       Findings kept per category (default 10)
+  --json                   Print the report as JSON`,
+  blend: `Usage: node mimic.mjs blend <selection.json> [options]
+
+  Builds one design system from sections of several analyses. The selection file:
+
+    {
+      "name": "Site A colours, Site B type",
+      "sources": { "a": "./.mimic/a", "b": "./.mimic/b" },
+      "use": { "typography": "b" },
+      "default": "a"
+    }
+
+  Sections: colors, typography, spacing, shapes, effects, motion, layout, components. Every
+  section needs a source ("use" or "default"), and at least two sources must be used. Paths are
+  relative to the selection file. The result records which source each section came from
+  (blend.json and a Blend Provenance section in DESIGN.md). Nothing is re-measured.
+
+  --out, -o <dir>          Output directory (default .mimic-blend)
+  --force                  Replace an existing analysis in --out
+  --json                   Print provenance and manifest as JSON`,
+  screenshots: `Usage: node mimic.mjs screenshots <file.png…> [options]
+
+  Estimates a colour system from 1 to 8 PNG screenshots when no browser can be used. Only colours
+  are estimated (from pixels); typography, spacing, shapes and layout are not analysed. Every
+  token is marked inferred with confidence 0.4 or lower.
+
+  --out, -o <dir>          Output directory (default .mimic)
+  --force                  Replace an existing analysis in --out
+  --json                   Print the manifest as JSON`,
   doctor: `Usage: node mimic.mjs doctor [--json]
 
   Reports Node.js, Playwright and Chromium availability, setup commands, and Impeccable presence.`
@@ -13204,6 +13270,1602 @@ function helpCommand(argv, print) {
   const topic = argv[0];
   print(topic && topic in HELP ? HELP[topic] : HELP.main);
   return 0;
+}
+
+// src/cli/operations.ts
+import { existsSync as existsSync7 } from "node:fs";
+import { copyFile as copyFile2, mkdir as mkdir5, readFile as readFile5, writeFile as writeFile5 } from "node:fs/promises";
+import { basename, dirname as dirname3, join as join9, resolve as resolve4 } from "node:path";
+
+// src/operations/system.ts
+import { existsSync as existsSync5, statSync as statSync2 } from "node:fs";
+import { readFile as readFile3 } from "node:fs/promises";
+import { join as join6, resolve as resolve3 } from "node:path";
+var FULL_RADIUS = 9999;
+function unique(values) {
+  return [...new Set(values)];
+}
+function px3(value) {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string") return null;
+  const m = /^(-?\d*\.?\d+)\s*(px|rem|em)?$/.exec(value.trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === "rem" || m[2] === "em" ? n * 16 : n;
+}
+function hexOf2(value) {
+  const parsed = typeof value === "string" ? parseColor(value) : null;
+  return parsed ? toHex(parsed) : null;
+}
+function systemFromAnalysis(analysis, source) {
+  return {
+    source,
+    kind: "analysis",
+    colors: unique(analysis.colors.palette.map((c) => c.hex)),
+    fontFamilies: unique(analysis.typography.families.map((f) => f.family.toLowerCase())),
+    fontSizes: unique(analysis.typography.styles.map((s) => s.fontSize)),
+    spacing: unique(analysis.spacing.scale.map((s) => s.value)),
+    spacingBase: analysis.spacing.baseUnit,
+    radii: unique(
+      analysis.shapes.radii.flatMap(
+        (r) => r.px === null ? [] : [r.px >= 999 ? FULL_RADIUS : r.px]
+      )
+    )
+  };
+}
+function dimension2(value) {
+  if (typeof value === "object" && value !== null && "value" in value) {
+    const v = value;
+    return typeof v.value === "number" ? v.value * (v.unit === "rem" ? 16 : 1) : null;
+  }
+  return px3(value);
+}
+function systemFromTokens(tree, source) {
+  const { tokens } = flattenTokens(tree);
+  const system = {
+    source,
+    kind: "tokens",
+    colors: [],
+    fontFamilies: [],
+    fontSizes: [],
+    spacing: [],
+    spacingBase: null,
+    radii: []
+  };
+  for (const t of tokens) {
+    if (t.extension?.status === "rejected") continue;
+    if (t.type === "color" && typeof t.value === "object" && t.value !== null) {
+      const hex = t.value.hex;
+      const normalised = typeof hex === "string" ? hexOf2(hex) : null;
+      if (normalised) system.colors.push(normalised);
+    } else if (t.type === "fontFamily") {
+      const first = Array.isArray(t.value) ? t.value[0] : t.value;
+      if (typeof first === "string") system.fontFamilies.push(first.toLowerCase());
+    } else if (t.type === "typography" && typeof t.value === "object" && t.value !== null) {
+      const size = dimension2(t.value.fontSize);
+      if (size !== null) system.fontSizes.push(size);
+    } else if (t.type === "dimension") {
+      const n = dimension2(t.value);
+      if (n === null) continue;
+      if (t.path === "spacing.base") system.spacingBase = n;
+      if (t.path.startsWith("spacing.")) system.spacing.push(n);
+      else if (t.path.startsWith("radius.")) system.radii.push(n >= 999 ? FULL_RADIUS : n);
+    }
+  }
+  system.colors = unique(system.colors);
+  system.fontFamilies = unique(system.fontFamilies);
+  system.fontSizes = unique(system.fontSizes);
+  system.spacing = unique(system.spacing);
+  system.radii = unique(system.radii);
+  return system;
+}
+function parseFrontMatter(yaml) {
+  const root = {};
+  const stack = [{ indent: -1, node: root }];
+  for (const line of yaml.split("\n")) {
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
+    const m = /^(\s*)([^\s:][^:]*?):\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const indent = (m[1] ?? "").length;
+    const key2 = (m[2] ?? "").replace(/^["']|["']$/g, "");
+    const rest = (m[3] ?? "").trim();
+    while (stack.length > 1 && indent <= (stack[stack.length - 1]?.indent ?? -1)) stack.pop();
+    const parent = stack[stack.length - 1]?.node ?? root;
+    if (rest === "") {
+      const child = {};
+      parent[key2] = child;
+      stack.push({ indent, node: child });
+    } else {
+      const unquoted = /^"(.*)"$|^'(.*)'$/.exec(rest);
+      const text = unquoted ? unquoted[1] ?? unquoted[2] ?? "" : rest;
+      parent[key2] = !unquoted && /^-?\d*\.?\d+$/.test(text) ? Number(text) : text;
+    }
+  }
+  return root;
+}
+function asMap(value) {
+  return typeof value === "object" ? value : {};
+}
+function systemFromDesignMd(markdown, source) {
+  const fm = /^---\n([\s\S]*?)\n---\n/.exec(markdown);
+  if (!fm) {
+    throw new MimicError(
+      "ARTIFACT_INVALID",
+      `${source} has no YAML front matter.`,
+      "Audit reads the design.md front matter (colors, typography, rounded, spacing)."
+    );
+  }
+  const data = parseFrontMatter(fm[1] ?? "");
+  const colors2 = [];
+  for (const value of Object.values(asMap(data.colors))) {
+    const hex = hexOf2(value);
+    if (hex) colors2.push(hex);
+  }
+  const families = [];
+  const sizes = [];
+  for (const style of Object.values(asMap(data.typography))) {
+    const s = asMap(style);
+    if (typeof s.fontFamily === "string")
+      families.push((s.fontFamily.split(",")[0] ?? "").replace(/["']/g, "").trim().toLowerCase());
+    const size = px3(s.fontSize);
+    if (size !== null) sizes.push(size);
+  }
+  const spacing = [];
+  let spacingBase = null;
+  for (const [name, value] of Object.entries(asMap(data.spacing))) {
+    const n = px3(value);
+    if (n === null) continue;
+    if (name === "base") spacingBase = n;
+    spacing.push(n);
+  }
+  const radii = [];
+  for (const value of Object.values(asMap(data.rounded))) {
+    const n = px3(value);
+    if (n !== null) radii.push(n >= 999 ? FULL_RADIUS : n);
+  }
+  return {
+    source,
+    kind: "design-md",
+    colors: unique(colors2),
+    fontFamilies: unique(families.filter(Boolean)),
+    fontSizes: unique(sizes),
+    spacing: unique(spacing),
+    spacingBase,
+    radii: unique(radii)
+  };
+}
+async function readJson2(path) {
+  try {
+    return JSON.parse(await readFile3(path, "utf8"));
+  } catch (error2) {
+    throw new MimicError(
+      "ARTIFACT_INVALID",
+      `Cannot read ${path}: ${error2 instanceof Error ? error2.message : String(error2)}`
+    );
+  }
+}
+async function loadAnalysis(input) {
+  const path = resolve3(input);
+  if (!existsSync5(path)) {
+    throw new MimicError("ARTIFACT_MISSING", `${input} does not exist.`);
+  }
+  const isDir = statSync2(path).isDirectory();
+  const file = isDir ? join6(path, "analysis.json") : path;
+  if (!existsSync5(file)) {
+    throw new MimicError(
+      "ARTIFACT_MISSING",
+      `No analysis.json in ${input}.`,
+      "Run `mimic.mjs analyze <url> --out <dir>` first."
+    );
+  }
+  const parsed = AnalysisSchema.safeParse(await readJson2(file));
+  if (!parsed.success) {
+    throw new MimicError(
+      "ARTIFACT_INVALID",
+      `${file} is not a valid analysis: ${parsed.error.issues[0]?.message ?? ""}`,
+      "Re-run `analyze`, or `export --regenerate --force` after upgrading Mimic Design."
+    );
+  }
+  return { analysis: parsed.data, dir: isDir ? path : resolve3(path, "..") };
+}
+async function loadSystem(input) {
+  const path = resolve3(input);
+  if (!existsSync5(path)) throw new MimicError("ARTIFACT_MISSING", `${input} does not exist.`);
+  if (statSync2(path).isDirectory()) {
+    const tokens = join6(path, "tokens.json");
+    if (existsSync5(tokens)) return systemFromTokens(await readJson2(tokens), input);
+    const design = join6(path, "DESIGN.md");
+    if (existsSync5(design)) return systemFromDesignMd(await readFile3(design, "utf8"), input);
+    const { analysis } = await loadAnalysis(path);
+    return systemFromAnalysis(analysis, input);
+  }
+  if (path.toLowerCase().endsWith(".md"))
+    return systemFromDesignMd(await readFile3(path, "utf8"), input);
+  const json = await readJson2(path);
+  if (typeof json === "object" && json !== null && "schemaVersion" in json) {
+    const { analysis } = await loadAnalysis(path);
+    return systemFromAnalysis(analysis, input);
+  }
+  return systemFromTokens(json, input);
+}
+
+// src/operations/audit.ts
+var round2 = (n, digits = 3) => {
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+};
+function nearestNumber(value, options) {
+  let best = null;
+  for (const o of options)
+    if (best === null || Math.abs(o - value) < Math.abs(best - value)) best = o;
+  return best;
+}
+function auditImplementation(implementation2, system, options = {}) {
+  const colorTolerance = options.colorTolerance ?? 0.025;
+  const tolerance = options.pxTolerance ?? 0.5;
+  const maxFindings = options.maxFindings ?? 10;
+  const findings = [];
+  const categories = [];
+  const evaluate = (category, usages, systemSize, judge) => {
+    if (systemSize === 0 || usages.length === 0) {
+      categories.push({
+        category,
+        checked: false,
+        adherence: null,
+        values: usages.length,
+        offSystem: 0
+      });
+      return;
+    }
+    const total = usages.reduce((sum, u) => sum + u.weight, 0) || 1;
+    let off = 0;
+    const local = [];
+    for (const u of usages) {
+      const verdict = judge(u);
+      if (!verdict) continue;
+      if (verdict.severity === "warn") off += u.weight;
+      local.push({
+        category,
+        value: u.value,
+        count: u.count,
+        share: round2(u.weight / total),
+        ...verdict
+      });
+    }
+    local.sort((a, b) => b.share - a.share);
+    findings.push(...local.slice(0, maxFindings));
+    categories.push({
+      category,
+      checked: true,
+      adherence: round2(1 - off / total),
+      values: usages.length,
+      offSystem: local.filter((f) => f.severity === "warn").length
+    });
+  };
+  const systemColors = system.colors.flatMap((hex) => {
+    const c = parseColor(hex);
+    return c ? [{ hex, c }] : [];
+  });
+  evaluate(
+    "color",
+    implementation2.colors.palette.filter((c) => c.alpha >= 0.5).map((c) => ({ value: c.hex, count: c.count, weight: c.share })),
+    systemColors.length,
+    (u) => {
+      const c = parseColor(u.value);
+      if (!c) return null;
+      let best = null;
+      for (const s of systemColors) {
+        const d = deltaE(c, s.c);
+        if (best === null || d < best.d) best = { hex: s.hex, d };
+      }
+      if (best && best.d <= colorTolerance) return null;
+      return {
+        severity: "warn",
+        nearest: best ? best.hex : null,
+        note: best ? `Not in the system. Closest is ${best.hex} (distance ${round2(best.d)}).` : "Not in the system."
+      };
+    }
+  );
+  const familySet = new Set(system.fontFamilies);
+  evaluate(
+    "font-family",
+    implementation2.typography.families.map((f) => ({
+      value: f.family,
+      count: f.count,
+      weight: f.share
+    })),
+    familySet.size,
+    (u) => familySet.has(u.value.toLowerCase()) ? null : {
+      severity: "warn",
+      nearest: system.fontFamilies[0] ?? null,
+      note: `Not in the system's font families (${system.fontFamilies.slice(0, 3).join(", ")}).`
+    }
+  );
+  evaluate(
+    "font-size",
+    implementation2.typography.styles.map((s) => ({
+      value: `${s.fontSize}px`,
+      count: s.count,
+      weight: s.count
+    })),
+    system.fontSizes.length,
+    (u) => {
+      const size = Number.parseFloat(u.value);
+      if (system.fontSizes.some((s) => Math.abs(s - size) <= tolerance)) return null;
+      const near = nearestNumber(size, system.fontSizes);
+      return {
+        severity: "warn",
+        nearest: near === null ? null : `${near}px`,
+        note: "Font size is not in the type scale."
+      };
+    }
+  );
+  const gridBase = system.spacingBase;
+  evaluate(
+    "spacing",
+    implementation2.spacing.scale.filter((s) => s.value > 0).map((s) => ({ value: `${s.value}px`, count: s.count, weight: s.count })),
+    system.spacing.length,
+    (u) => {
+      const v = Number.parseFloat(u.value);
+      if (system.spacing.some((s) => Math.abs(s - v) <= tolerance)) return null;
+      const near = nearestNumber(v, system.spacing);
+      const onGrid = gridBase !== null && gridBase > 0 && Math.abs(v / gridBase - Math.round(v / gridBase)) < 0.01;
+      return {
+        severity: onGrid ? "info" : "warn",
+        nearest: near === null ? null : `${near}px`,
+        note: onGrid ? `On the ${gridBase}px grid but not a named spacing value.` : gridBase ? `Off the ${gridBase}px grid and not in the spacing scale.` : "Not in the spacing scale."
+      };
+    }
+  );
+  evaluate(
+    "radius",
+    implementation2.shapes.radii.flatMap(
+      (r) => r.px === null ? [] : [{ value: r.px >= 999 ? "full" : `${r.px}px`, count: r.count, weight: r.count }]
+    ),
+    system.radii.length,
+    (u) => {
+      const v = u.value === "full" ? FULL_RADIUS : Number.parseFloat(u.value);
+      if (system.radii.some((r) => Math.abs(r - v) <= tolerance)) return null;
+      const near = nearestNumber(v, system.radii);
+      return {
+        severity: "warn",
+        nearest: near === null ? null : near === FULL_RADIUS ? "full" : `${near}px`,
+        note: "Corner radius is not in the system."
+      };
+    }
+  );
+  const checked = categories.filter((c) => c.adherence !== null);
+  const adherence = checked.length === 0 ? null : round2(checked.reduce((sum, c) => sum + (c.adherence ?? 0), 0) / checked.length);
+  return {
+    system: { source: system.source, kind: system.kind },
+    adherence,
+    categories,
+    findings,
+    limits: [
+      "Compares computed values only: component structure, layout and content are not audited.",
+      "Colours within a small perceptual distance of a system colour count as on-system.",
+      ...system.kind === "design-md" ? [
+        "The system is read from DESIGN.md front matter: only colors, typography, rounded and spacing are checked."
+      ] : []
+    ]
+  };
+}
+function formatAudit(report, implementation2) {
+  const pct2 = (n) => n === null ? "n/a" : `${Math.round(n * 100)}%`;
+  const lines = [
+    `Mimic Design audit: ${implementation2} against ${report.system.source} (${report.system.kind})`,
+    `System adherence: ${pct2(report.adherence)}`,
+    "",
+    ...report.categories.map(
+      (c) => c.checked ? `  ${c.category.padEnd(12)} ${pct2(c.adherence).padStart(4)} on system | ${c.offSystem} off-system of ${c.values}` : `  ${c.category.padEnd(12)} not checked (the system defines none)`
+    )
+  ];
+  if (report.findings.length > 0) {
+    lines.push("", "Findings (share of usage):");
+    for (const f of report.findings) {
+      lines.push(
+        `  ${f.severity === "warn" ? "warn" : "info"} ${f.category} ${f.value} (${Math.round(f.share * 100)}%, ${f.count}×): ${f.note}`
+      );
+    }
+  } else {
+    lines.push("", "No deviations found.");
+  }
+  lines.push("", ...report.limits.map((l) => `note: ${l}`));
+  return lines.join("\n");
+}
+
+// src/operations/blend.ts
+var BLEND_SECTIONS = [
+  "colors",
+  "typography",
+  "spacing",
+  "shapes",
+  "effects",
+  "motion",
+  "layout",
+  "components"
+];
+var Alias = string2().regex(/^[A-Za-z0-9_-]{1,40}$/, "use letters, digits, - and _ (max 40)");
+var BlendSelectionSchema = object({
+  name: string2().min(1).max(80).optional(),
+  /** Alias → output directory (or analysis.json) of a previous analysis. */
+  sources: record(Alias, string2().min(1)),
+  /** Section → alias. */
+  use: partialRecord(_enum(BLEND_SECTIONS), Alias).default({}),
+  /** Alias used for every section not listed in `use`. */
+  default: Alias.optional()
+});
+var TOKEN_OWNER = [
+  ["color.", "colors"],
+  ["typography.", "typography"],
+  ["font.", "typography"],
+  ["spacing.", "spacing"],
+  ["radius.", "shapes"],
+  ["border.", "shapes"],
+  ["shadow.", "effects"],
+  ["duration.", "motion"],
+  ["easing.", "motion"],
+  ["size.", "layout"],
+  ["breakpoint.", "layout"]
+];
+function ownerOf(token) {
+  return TOKEN_OWNER.find(([prefix]) => token.startsWith(prefix))?.[1] ?? null;
+}
+function resolveAssignments(selection) {
+  const aliases = new Set(Object.keys(selection.sources));
+  if (aliases.size < 2) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      "A blend needs at least two sources.",
+      'List two or more analyses under "sources", or use the single analysis directly.'
+    );
+  }
+  for (const [section, alias] of Object.entries(selection.use)) {
+    if (!aliases.has(alias))
+      throw new MimicError("INVALID_ARGUMENT", `use.${section} names unknown source "${alias}".`);
+  }
+  if (selection.default !== void 0 && !aliases.has(selection.default)) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      `default names unknown source "${selection.default}".`
+    );
+  }
+  const result = {};
+  const missing = [];
+  for (const section of BLEND_SECTIONS) {
+    const alias = selection.use[section] ?? selection.default;
+    if (alias === void 0) missing.push(section);
+    else result[section] = alias;
+  }
+  if (missing.length > 0) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      `No source chosen for: ${missing.join(", ")}.`,
+      'Assign every section under "use", or set "default".'
+    );
+  }
+  if (new Set(Object.values(result)).size < 2) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      "Every section comes from the same source, so this is not a blend.",
+      "Take at least one section from another source."
+    );
+  }
+  return result;
+}
+function blendAnalyses(analyses, assignments) {
+  const pick2 = (section) => {
+    const a = analyses[assignments[section]];
+    if (!a) throw new MimicError("INVALID_ARGUMENT", `Missing source "${assignments[section]}".`);
+    return a;
+  };
+  const colors2 = pick2("colors");
+  const layout2 = pick2("layout");
+  const all = Object.values(analyses);
+  const inferences = BLEND_SECTIONS.flatMap(
+    (section) => pick2(section).inferences.filter((i) => ownerOf(i.token) === section)
+  );
+  const urls = [...new Set(all.flatMap((a) => a.reference.urls))];
+  const analysis = {
+    schemaVersion: colors2.schemaVersion,
+    reference: {
+      urls,
+      primaryViewport: layout2.reference.primaryViewport,
+      lang: colors2.reference.lang
+    },
+    stats: {
+      pages: all.reduce((s, a) => s + a.stats.pages, 0),
+      captures: all.reduce((s, a) => s + a.stats.captures, 0),
+      elementsAnalyzed: all.reduce((s, a) => s + a.stats.elementsAnalyzed, 0),
+      uniqueStyles: all.reduce((s, a) => s + a.stats.uniqueStyles, 0),
+      stylesheetsAccessible: all.reduce((s, a) => s + a.stats.stylesheetsAccessible, 0),
+      stylesheetsInaccessible: all.reduce((s, a) => s + a.stats.stylesheetsInaccessible, 0)
+    },
+    colors: colors2.colors,
+    typography: pick2("typography").typography,
+    spacing: pick2("spacing").spacing,
+    shapes: pick2("shapes").shapes,
+    effects: pick2("effects").effects,
+    motion: pick2("motion").motion,
+    layout: layout2.layout,
+    responsive: layout2.responsive,
+    components: pick2("components").components,
+    accessibility: colors2.accessibility,
+    themes: colors2.themes,
+    inferences,
+    warnings: [
+      "This is a blend: sections come from different references. Check that they work together before use.",
+      `Accessibility signals describe the colours source (${assignments.colors}), not the combination.`,
+      ...[...new Set(all.flatMap((a) => a.warnings))]
+    ]
+  };
+  const provenance = BLEND_SECTIONS.map((section) => ({
+    section,
+    source: assignments[section],
+    urls: analyses[assignments[section]]?.reference.urls ?? []
+  }));
+  return { analysis, provenance };
+}
+function formatProvenance(provenance) {
+  return [
+    "## Blend Provenance",
+    "",
+    "This design system combines sections of separate analyses. Each token comes from the source of its section.",
+    "",
+    "| Section | Source | Reference |",
+    "| --- | --- | --- |",
+    ...provenance.map((p) => `| ${p.section} | ${p.source} | ${p.urls.join(", ") || "unknown"} |`),
+    ""
+  ].join("\n");
+}
+
+// src/operations/compare.ts
+import { existsSync as existsSync6 } from "node:fs";
+import { readFile as readFile4 } from "node:fs/promises";
+import { join as join7 } from "node:path";
+
+// src/utils/png.ts
+import { inflateSync } from "node:zlib";
+var SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+var MAX_PIXELS = 4e7;
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  return pb <= pc ? b : c;
+}
+function decodePng(file, label = "image") {
+  if (file.length < 33 || !file.subarray(0, 8).equals(SIGNATURE)) {
+    throw new MimicError("ARTIFACT_INVALID", `${label} is not a PNG file.`);
+  }
+  let width = 0;
+  let height = 0;
+  let colorType = -1;
+  let palette = null;
+  let paletteAlpha = null;
+  const idat = [];
+  let offset = 8;
+  while (offset + 12 <= file.length) {
+    const length = file.readUInt32BE(offset);
+    const type = file.toString("ascii", offset + 4, offset + 8);
+    const body = file.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = body.readUInt32BE(0);
+      height = body.readUInt32BE(4);
+      const depth = body[8];
+      colorType = body[9] ?? -1;
+      if (depth !== 8 || body[12] !== 0) {
+        throw new MimicError(
+          "ARTIFACT_INVALID",
+          `${label}: only non-interlaced 8-bit PNG files are supported.`,
+          "Re-save the screenshot as a standard PNG."
+        );
+      }
+    } else if (type === "PLTE") palette = Buffer.from(body);
+    else if (type === "tRNS") paletteAlpha = Buffer.from(body);
+    else if (type === "IDAT") idat.push(Buffer.from(body));
+    else if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  if (width === 0 || height === 0 || width * height > MAX_PIXELS) {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported image size.`);
+  }
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (channels === void 0) {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported PNG colour type.`);
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  if (raw.length < (stride + 1) * height) {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: truncated image data.`);
+  }
+  const pixels = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)] ?? 0;
+    const src = y * (stride + 1) + 1;
+    const dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const cur = raw[src + x] ?? 0;
+      const left = x >= channels ? pixels[dst + x - channels] ?? 0 : 0;
+      const up = y > 0 ? pixels[dst - stride + x] ?? 0 : 0;
+      const upLeft = y > 0 && x >= channels ? pixels[dst - stride + x - channels] ?? 0 : 0;
+      let value;
+      switch (filter) {
+        case 0:
+          value = cur;
+          break;
+        case 1:
+          value = cur + left;
+          break;
+        case 2:
+          value = cur + up;
+          break;
+        case 3:
+          value = cur + (left + up >> 1);
+          break;
+        case 4:
+          value = cur + paeth(left, up, upLeft);
+          break;
+        default:
+          throw new MimicError("ARTIFACT_INVALID", `${label}: bad PNG filter ${filter}.`);
+      }
+      pixels[dst + x] = value & 255;
+    }
+  }
+  const data = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const p = i * channels;
+    const o = i * 4;
+    if (colorType === 6) data.set(pixels.subarray(p, p + 4), o);
+    else if (colorType === 2)
+      data.set([pixels[p] ?? 0, pixels[p + 1] ?? 0, pixels[p + 2] ?? 0, 255], o);
+    else if (colorType === 0) data.set([pixels[p] ?? 0, pixels[p] ?? 0, pixels[p] ?? 0, 255], o);
+    else if (colorType === 4)
+      data.set([pixels[p] ?? 0, pixels[p] ?? 0, pixels[p] ?? 0, pixels[p + 1] ?? 255], o);
+    else {
+      const index = (pixels[p] ?? 0) * 3;
+      if (!palette) throw new MimicError("ARTIFACT_INVALID", `${label}: palette missing.`);
+      data.set(
+        [
+          palette[index] ?? 0,
+          palette[index + 1] ?? 0,
+          palette[index + 2] ?? 0,
+          paletteAlpha?.[pixels[p] ?? 0] ?? 255
+        ],
+        o
+      );
+    }
+  }
+  return { width, height, data };
+}
+function resample(src, width, height) {
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.floor(y * src.height / height);
+    const y1 = Math.max(y0 + 1, Math.floor((y + 1) * src.height / height));
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.floor(x * src.width / width);
+      const x1 = Math.max(x0 + 1, Math.floor((x + 1) * src.width / width));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * src.width + xx) * 4;
+          const a = (src.data[i + 3] ?? 255) / 255;
+          r += (src.data[i] ?? 0) * a + 255 * (1 - a);
+          g += (src.data[i + 1] ?? 0) * a + 255 * (1 - a);
+          b += (src.data[i + 2] ?? 0) * a + 255 * (1 - a);
+          n++;
+        }
+      }
+      const o = (y * width + x) * 4;
+      out[o] = Math.round(r / n);
+      out[o + 1] = Math.round(g / n);
+      out[o + 2] = Math.round(b / n);
+      out[o + 3] = 255;
+    }
+  }
+  return { width, height, data: out };
+}
+function compareRasters(a, b, gridWidth = 160) {
+  const width = Math.min(gridWidth, a.width, b.width);
+  const ratio = Math.min(a.height / a.width, b.height / b.width);
+  const height = Math.max(1, Math.round(width * ratio));
+  const crop = (r) => {
+    const h = Math.max(1, Math.round(r.width * ratio));
+    return h >= r.height ? r : { width: r.width, height: h, data: r.data.subarray(0, r.width * h * 4) };
+  };
+  const ra = resample(crop(a), width, height);
+  const rb = resample(crop(b), width, height);
+  let total = 0;
+  let differing = 0;
+  const cells = width * height;
+  for (let i = 0; i < cells; i++) {
+    const o = i * 4;
+    const dr = (ra.data[o] ?? 0) - (rb.data[o] ?? 0);
+    const dg = (ra.data[o + 1] ?? 0) - (rb.data[o + 1] ?? 0);
+    const db = (ra.data[o + 2] ?? 0) - (rb.data[o + 2] ?? 0);
+    const y = dr * 0.29889531 + dg * 0.58662247 + db * 0.11448223;
+    const iq = dr * 0.59597799 - dg * 0.2741761 - db * 0.32180189;
+    const q = dr * 0.21147017 - dg * 0.52261711 + db * 0.31114694;
+    const delta = 0.5053 * y * y + 0.299 * iq * iq + 0.1957 * q * q;
+    const normalised = Math.min(1, delta / 35215);
+    total += normalised;
+    if (normalised > 0.01) differing++;
+  }
+  return {
+    score: Math.round((1 - total / cells) * 1e3) / 1e3,
+    differingShare: Math.round(differing / cells * 1e3) / 1e3,
+    resized: a.width !== b.width || a.height !== b.height,
+    grid: { width, height }
+  };
+}
+function dominantColors(img, limit = 12) {
+  const buckets = /* @__PURE__ */ new Map();
+  const step = Math.max(1, Math.floor(Math.sqrt(img.width * img.height / 2e5)));
+  let samples = 0;
+  for (let y = 0; y < img.height; y += step) {
+    for (let x = 0; x < img.width; x += step) {
+      const i = (y * img.width + x) * 4;
+      if ((img.data[i + 3] ?? 255) < 200) continue;
+      const r = img.data[i] ?? 0;
+      const g = img.data[i + 1] ?? 0;
+      const b = img.data[i + 2] ?? 0;
+      const key2 = r >> 4 << 8 | g >> 4 << 4 | b >> 4;
+      const bucket = buckets.get(key2) ?? { n: 0, exact: /* @__PURE__ */ new Map() };
+      bucket.n++;
+      const exact = r << 16 | g << 8 | b;
+      bucket.exact.set(exact, (bucket.exact.get(exact) ?? 0) + 1);
+      buckets.set(key2, bucket);
+      samples++;
+    }
+  }
+  return [...buckets.values()].sort((p, q) => q.n - p.n).slice(0, limit).map((bucket) => {
+    let best = 0;
+    let bestCount = -1;
+    for (const [value, count] of bucket.exact) {
+      if (count > bestCount) {
+        best = value;
+        bestCount = count;
+      }
+    }
+    return {
+      hex: `#${best.toString(16).padStart(6, "0")}`,
+      share: Math.round(bucket.n / Math.max(1, samples) * 1e3) / 1e3
+    };
+  });
+}
+
+// src/operations/compare.ts
+var round3 = (n, digits = 3) => {
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+};
+function coverage2(a, b, tolerance) {
+  const total = a.reduce((s, x) => s + x.w, 0);
+  if (total === 0) return 1;
+  const hit = a.filter((x) => b.some((y) => Math.abs(x.v - y) <= tolerance)).reduce((s, x) => s + x.w, 0);
+  return hit / total;
+}
+function overlap(a, b, tolerance) {
+  if (a.length === 0 && b.length === 0) return 1;
+  const matched = a.filter((x) => b.some((y) => Math.abs(x - y) <= tolerance)).length;
+  const union2 = a.length + b.length - matched;
+  return union2 === 0 ? 1 : matched / union2;
+}
+function relative2(a, b) {
+  const max = Math.max(Math.abs(a), Math.abs(b));
+  return max === 0 ? 1 : 1 - Math.min(1, Math.abs(a - b) / max);
+}
+function mean(values) {
+  return values.length === 0 ? 1 : values.reduce((s, v) => s + v, 0) / values.length;
+}
+var px4 = (n) => `${round3(n, 2)}px`;
+function compareColors(ref, impl) {
+  const tolerance = 0.025;
+  const near = (hex, pool) => {
+    const c = parseColor(hex);
+    if (!c) return null;
+    let best = null;
+    for (const p of pool) {
+      const pc = parseColor(p.hex);
+      if (!pc) continue;
+      const d = deltaE(c, pc);
+      if (best === null || d < best.d) best = { hex: p.hex, d };
+    }
+    return best;
+  };
+  const refPool = ref.colors.palette.filter((c) => c.alpha >= 0.5);
+  const implPool = impl.colors.palette.filter((c) => c.alpha >= 0.5);
+  const missing = refPool.filter((c) => {
+    const n = near(c.hex, implPool);
+    return !n || n.d > tolerance;
+  });
+  const extra = implPool.filter((c) => {
+    const n = near(c.hex, refPool);
+    return !n || n.d > tolerance;
+  });
+  const refTotal = refPool.reduce((s, c) => s + c.share, 0) || 1;
+  const implTotal = implPool.reduce((s, c) => s + c.share, 0) || 1;
+  const refCovered = 1 - missing.reduce((s, c) => s + c.share, 0) / refTotal;
+  const implClean = 1 - extra.reduce((s, c) => s + c.share, 0) / implTotal;
+  const details = [];
+  for (const c of missing.slice(0, 5)) {
+    const n = near(c.hex, implPool);
+    details.push(
+      `Reference ${c.hex} (${Math.round(c.share / refTotal * 100)}% of usage) is missing${n ? `; closest in the implementation is ${n.hex}` : ""}.`
+    );
+  }
+  for (const c of extra.slice(0, 5)) {
+    details.push(
+      `Implementation uses ${c.hex} (${Math.round(c.share / implTotal * 100)}% of usage), which the reference does not.`
+    );
+  }
+  const refTheme = ref.themes.schemes.find((s) => s.scheme === "light");
+  const implTheme = impl.themes.schemes.find((s) => s.scheme === "light");
+  for (const role of ["background", "foreground", "primary"]) {
+    const a = refTheme?.[role];
+    const b = implTheme?.[role];
+    if (a && b) {
+      const ca = parseColor(a);
+      const cb = parseColor(b);
+      if (ca && cb && deltaE(ca, cb) > tolerance)
+        details.unshift(`${role}: reference ${a}, implementation ${b}.`);
+    } else if (a && !b)
+      details.unshift(`${role}: reference ${a}, not found in the implementation.`);
+  }
+  return {
+    section: "colors",
+    score: round3((refCovered + implClean) / 2),
+    details
+  };
+}
+function compareTypography(ref, impl) {
+  const details = [];
+  const refFamilies = ref.typography.families.map((f) => f.family.toLowerCase());
+  const implFamilies = new Set(impl.typography.families.map((f) => f.family.toLowerCase()));
+  const missingFamilies = refFamilies.filter((f) => !implFamilies.has(f));
+  const familyScore = refFamilies.length === 0 ? 1 : 1 - missingFamilies.length / refFamilies.length;
+  if (missingFamilies.length > 0)
+    details.push(`Font families missing in the implementation: ${missingFamilies.join(", ")}.`);
+  const style = (a, id) => a.typography.styles.find((s) => s.id === id);
+  const roleScores = [];
+  for (const role of ref.typography.roles) {
+    const r = style(ref, role.styleId);
+    const iRole = impl.typography.roles.find((x) => x.role === role.role);
+    const i = iRole ? style(impl, iRole.styleId) : void 0;
+    if (!r) continue;
+    if (!i) {
+      roleScores.push(0);
+      details.push(`Role ${role.role} (${px4(r.fontSize)}/${r.fontWeight}) has no counterpart.`);
+      continue;
+    }
+    const score = mean([
+      relative2(r.fontSize, i.fontSize),
+      r.fontWeight === i.fontWeight ? 1 : relative2(r.fontWeight, i.fontWeight),
+      r.lineHeight !== null && i.lineHeight !== null ? relative2(r.lineHeight, i.lineHeight) : 1
+    ]);
+    roleScores.push(score);
+    if (r.fontSize !== i.fontSize || r.fontWeight !== i.fontWeight) {
+      details.push(
+        `${role.role}: reference ${px4(r.fontSize)}/${r.fontWeight}, implementation ${px4(i.fontSize)}/${i.fontWeight}.`
+      );
+    }
+  }
+  const ratioA = ref.typography.scale.ratio;
+  const ratioB = impl.typography.scale.ratio;
+  if (ratioA !== null && ratioB !== null && Math.abs(ratioA - ratioB) > 0.05)
+    details.push(
+      `Type scale ratio: reference ${round3(ratioA, 2)}, implementation ${round3(ratioB, 2)}.`
+    );
+  return {
+    section: "typography",
+    score: round3(mean([familyScore, mean(roleScores)])),
+    details
+  };
+}
+function compareSpacing(ref, impl) {
+  const details = [];
+  const baseA = ref.spacing.baseUnit;
+  const baseB = impl.spacing.baseUnit;
+  if (baseA !== baseB)
+    details.push(`Base unit: reference ${baseA ?? "none"}, implementation ${baseB ?? "none"}.`);
+  const scaleScore = coverage2(
+    ref.spacing.scale.map((s) => ({ v: s.value, w: s.count })),
+    impl.spacing.scale.map((s) => s.value),
+    0.5
+  );
+  const missing = ref.spacing.scale.filter((s) => !impl.spacing.scale.some((i) => Math.abs(i.value - s.value) <= 0.5)).map((s) => px4(s.value));
+  if (missing.length > 0)
+    details.push(
+      `Reference spacing values not used by the implementation: ${missing.slice(0, 8).join(", ")}.`
+    );
+  const off = impl.spacing.scale.filter((s) => !ref.spacing.scale.some((r) => Math.abs(r.value - s.value) <= 0.5)).map((s) => px4(s.value));
+  if (off.length > 0)
+    details.push(
+      `Implementation spacing values the reference does not use: ${off.slice(0, 8).join(", ")}.`
+    );
+  return {
+    section: "spacing",
+    score: round3(
+      mean([
+        baseA === baseB ? 1 : 0,
+        scaleScore,
+        overlap(
+          ref.spacing.scale.map((s) => s.value),
+          impl.spacing.scale.map((s) => s.value),
+          0.5
+        )
+      ])
+    ),
+    details
+  };
+}
+function compareShapes(ref, impl) {
+  const radii = (a2) => a2.shapes.radii.flatMap((r) => r.px === null ? [] : [r.px >= 999 ? 9999 : r.px]);
+  const a = radii(ref);
+  const b = radii(impl);
+  const details = [];
+  const fmt = (n) => n === 9999 ? "full" : px4(n);
+  const missing = a.filter((x) => !b.some((y) => Math.abs(x - y) <= 0.5));
+  const extra = b.filter((x) => !a.some((y) => Math.abs(x - y) <= 0.5));
+  if (missing.length > 0)
+    details.push(`Radii missing in the implementation: ${missing.map(fmt).join(", ")}.`);
+  if (extra.length > 0)
+    details.push(`Extra radii in the implementation: ${extra.map(fmt).join(", ")}.`);
+  const shadowScore = relative2(ref.effects.shadows.length, impl.effects.shadows.length);
+  if (ref.effects.shadows.length !== impl.effects.shadows.length)
+    details.push(
+      `Shadows: reference ${ref.effects.shadows.length}, implementation ${impl.effects.shadows.length}.`
+    );
+  return { section: "shapes", score: round3(mean([overlap(a, b, 0.5), shadowScore])), details };
+}
+function compareLayout(ref, impl) {
+  const details = [];
+  const maxContainer = (a) => a.layout.containerWidths.length === 0 ? null : Math.max(...a.layout.containerWidths.map((c) => c.px));
+  const ca = maxContainer(ref);
+  const cb = maxContainer(impl);
+  const parts = [];
+  if (ca !== null && cb !== null) {
+    parts.push(relative2(ca, cb));
+    if (ca !== cb) details.push(`Widest container: reference ${px4(ca)}, implementation ${px4(cb)}.`);
+  }
+  const bpA = ref.layout.breakpoints.map((b) => b.px);
+  const bpB = impl.layout.breakpoints.map((b) => b.px);
+  if (bpA.length > 0 || bpB.length > 0) {
+    parts.push(overlap(bpA, bpB, 16));
+    if (bpA.join() !== bpB.join())
+      details.push(
+        `Breakpoints: reference ${bpA.join(", ") || "none"}; implementation ${bpB.join(", ") || "none"}.`
+      );
+  }
+  if (ref.layout.density.label !== impl.layout.density.label) {
+    parts.push(0.5);
+    details.push(
+      `Density: reference ${ref.layout.density.label}, implementation ${impl.layout.density.label}.`
+    );
+  } else parts.push(1);
+  return { section: "layout", score: round3(mean(parts)), details };
+}
+function compareMotion(ref, impl) {
+  const a = ref.motion.durations.map((d) => d.ms);
+  const b = impl.motion.durations.map((d) => d.ms);
+  const details = [];
+  if (a.join() !== b.join())
+    details.push(
+      `Durations: reference ${a.join(", ") || "none"} ms; implementation ${b.join(", ") || "none"} ms.`
+    );
+  if (ref.motion.reducedMotionSupport && !impl.motion.reducedMotionSupport)
+    details.push("The reference honours prefers-reduced-motion; the implementation does not.");
+  return { section: "motion", score: round3(overlap(a, b, 25)), details };
+}
+function compareComponents(ref, impl) {
+  const details = [];
+  const scores = [];
+  for (const c of ref.components) {
+    if (c.count === 0) continue;
+    const other = impl.components.find((x) => x.kind === c.kind);
+    if (!other || other.count === 0) {
+      scores.push(0);
+      details.push(`Reference has ${c.count} ${c.kind}(s); the implementation has none.`);
+      continue;
+    }
+    const a = c.variants[0]?.style;
+    const b = other.variants[0]?.style;
+    if (!a || !b) {
+      scores.push(1);
+      continue;
+    }
+    const diffs = Object.keys(a).filter((k) => {
+      const x = a[k];
+      const y = b[k];
+      if (typeof x === "string" && typeof y === "string" && k.toLowerCase().includes("color")) {
+        const cx = parseColor(x);
+        const cy = parseColor(y);
+        return !(cx && cy && deltaE(cx, cy) <= 0.025);
+      }
+      return x !== y;
+    });
+    scores.push(1 - diffs.length / Object.keys(a).length);
+    if (diffs.length > 0)
+      details.push(`${c.kind}: dominant style differs in ${diffs.slice(0, 4).join(", ")}.`);
+  }
+  return { section: "components", score: round3(mean(scores)), details };
+}
+function compareAnalyses(reference, implementation2, labels) {
+  const sections = [
+    compareColors(reference, implementation2),
+    compareTypography(reference, implementation2),
+    compareSpacing(reference, implementation2),
+    compareShapes(reference, implementation2),
+    compareLayout(reference, implementation2),
+    compareMotion(reference, implementation2),
+    compareComponents(reference, implementation2)
+  ];
+  return {
+    ...labels,
+    overall: round3(mean(sections.map((s) => s.score))),
+    sections,
+    screenshots: [],
+    limits: [
+      "Scores compare measured values, not how the page looks; screenshot similarity is a coarse extra signal.",
+      "Matching is by role and by value within small tolerances, so a rename or reorder is not penalised."
+    ]
+  };
+}
+async function compareScreenshots(referenceDir, implementationDir) {
+  const load = async (dir) => {
+    const file = join7(dir, "manifest.json");
+    if (!existsSync6(file)) return [];
+    const parsed = ManifestSchema.safeParse(JSON.parse(await readFile4(file, "utf8")));
+    return parsed.success ? parsed.data.screenshots.filter((s) => s.page === 0) : [];
+  };
+  const [a, b] = await Promise.all([load(referenceDir), load(implementationDir)]);
+  const results = [];
+  for (const shot of a) {
+    const other = b.find((s) => s.viewport === shot.viewport && s.colorScheme === shot.colorScheme);
+    if (!other) continue;
+    const fileA = join7(referenceDir, shot.path);
+    const fileB = join7(implementationDir, other.path);
+    if (!existsSync6(fileA) || !existsSync6(fileB)) continue;
+    const sim = compareRasters(
+      decodePng(await readFile4(fileA), shot.path),
+      decodePng(await readFile4(fileB), other.path)
+    );
+    results.push({
+      viewport: shot.viewport,
+      colorScheme: shot.colorScheme,
+      score: sim.score,
+      differingShare: sim.differingShare,
+      resized: sim.resized
+    });
+  }
+  return results;
+}
+function formatCompare(report) {
+  const pct2 = (n) => `${Math.round(n * 100)}%`;
+  const lines = [
+    `Mimic Design compare: ${report.implementation} against reference ${report.reference}`,
+    `Overall match: ${pct2(report.overall)}`,
+    "",
+    ...report.sections.map((s) => `  ${s.section.padEnd(11)} ${pct2(s.score).padStart(4)}`)
+  ];
+  if (report.screenshots.length > 0) {
+    lines.push("", "Screenshot similarity (coarse):");
+    for (const s of report.screenshots) {
+      lines.push(
+        `  ${s.viewport}${s.colorScheme === "dark" ? " (dark)" : ""}: ${pct2(s.score)}, ${pct2(s.differingShare)} of the grid differs${s.resized ? ", sizes differ" : ""}`
+      );
+    }
+  }
+  const details = report.sections.flatMap((s) => s.details.map((d) => `  ${s.section}: ${d}`));
+  if (details.length > 0) lines.push("", "Differences:", ...details);
+  lines.push("", ...report.limits.map((l) => `note: ${l}`));
+  return lines.join("\n");
+}
+
+// src/operations/derived.ts
+import { mkdir as mkdir4, stat as stat2, writeFile as writeFile4 } from "node:fs/promises";
+import { join as join8 } from "node:path";
+init_version();
+var GITIGNORE2 = `# Created by Mimic Design. Screenshots of third-party sites stay local.
+screenshots/
+`;
+async function writeDerivedArtifacts(options) {
+  const { outDir, analysis } = options;
+  const createdAt = options.now ?? (/* @__PURE__ */ new Date()).toISOString();
+  await mkdir4(outDir, { recursive: true });
+  const tokens = buildTokens(analysis, createdAt);
+  options.tokens?.(tokens);
+  const css = buildCss(tokens, `Source: ${analysis.reference.urls.join(", ")}.`);
+  const baseManifest = {
+    schemaVersion: SCHEMA_VERSION,
+    tool: { name: TOOL_NAME, version: TOOL_VERSION },
+    createdAt,
+    acquisition: options.acquisition,
+    reference: {
+      urls: analysis.reference.urls.map((u) => ({ requested: u, final: u, status: null }))
+    },
+    viewports: options.viewports,
+    colorSchemes: ["light"],
+    primaryViewport: analysis.reference.primaryViewport,
+    methods: options.methods,
+    limits: {},
+    screenshots: options.screenshots,
+    warnings: analysis.warnings,
+    limitations: [...options.limitations, ...STANDARD_LIMITATIONS]
+  };
+  let designMd = buildDesignMd(analysis, baseManifest);
+  if (options.designMd) designMd = options.designMd(designMd);
+  await writeFile4(join8(outDir, "analysis.json"), `${JSON.stringify(analysis, null, 2)}
+`);
+  await writeFile4(join8(outDir, "tokens.json"), `${JSON.stringify(tokens, null, 2)}
+`);
+  await writeFile4(join8(outDir, "tokens.css"), css);
+  await writeFile4(join8(outDir, "DESIGN.md"), designMd);
+  await writeFile4(join8(outDir, ".gitignore"), GITIGNORE2);
+  const kinds = [
+    ["analysis.json", "analysis"],
+    ["tokens.json", "tokens"],
+    ["tokens.css", "css"],
+    ["DESIGN.md", "design-md"],
+    [".gitignore", "gitignore"]
+  ];
+  const artifacts = [{ path: "manifest.json", kind: "manifest", bytes: 0 }];
+  for (const [path, kind] of kinds)
+    artifacts.push({ path, kind, bytes: (await stat2(join8(outDir, path))).size });
+  const manifest = ManifestSchema.parse({ ...baseManifest, artifacts });
+  const self = manifest.artifacts[0];
+  let json = `${JSON.stringify(manifest, null, 2)}
+`;
+  for (let i = 0; i < 3 && self && self.bytes !== Buffer.byteLength(json); i++) {
+    self.bytes = Buffer.byteLength(json);
+    json = `${JSON.stringify(manifest, null, 2)}
+`;
+  }
+  await writeFile4(join8(outDir, "manifest.json"), json);
+  return manifest;
+}
+
+// src/operations/screenshots.ts
+init_version();
+var round4 = (n, digits = 3) => {
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+};
+function viewportName(width) {
+  if (width === 390) return "mobile";
+  if (width === 768) return "tablet";
+  if (width === 1440) return "desktop";
+  return `w${width}`;
+}
+var SCREENSHOT_CONFIDENCE = 0.4;
+function analyzeScreenshots(inputs) {
+  const merged = [];
+  for (const input of inputs) {
+    for (const c of dominantColors(input.raster, 16)) {
+      const rgb = parseColor(c.hex);
+      if (!rgb) continue;
+      const weight = c.share / inputs.length;
+      const existing = merged.find((m) => deltaE(m.rgb, rgb) < 0.03);
+      if (existing) existing.share += weight;
+      else merged.push({ rgb, hex: c.hex, share: weight });
+    }
+  }
+  merged.sort((a, b) => b.share - a.share);
+  const top = merged.slice(0, 12);
+  const usedNames = /* @__PURE__ */ new Map();
+  const palette = top.map((m) => {
+    const base = colorName(m.rgb);
+    const n = (usedNames.get(base) ?? 0) + 1;
+    usedNames.set(base, n);
+    const lch = rgbToOklch(m.rgb);
+    return {
+      name: n === 1 ? base : `${base}-${n}`,
+      hex: m.hex,
+      alpha: 1,
+      oklch: [round4(lch.l), round4(lch.c), round4(lch.h ?? 0, 1)],
+      chromatic: isChromatic(m.rgb),
+      count: 0,
+      share: round4(m.share),
+      usage: { background: 0, text: 0, border: 0, other: round4(m.share) },
+      merged: 1,
+      customProperties: []
+    };
+  });
+  const inferences = [];
+  const bg = palette[0];
+  const bgRgb = bg ? parseColor(bg.hex) : null;
+  const rationale = (what) => `Visually estimated from screenshot pixels: ${what}. Confirm before relying on it.`;
+  if (bg && bgRgb) {
+    inferences.push({
+      token: "color.semantic.background",
+      value: `{color.palette.${bg.name}}`,
+      confidence: SCREENSHOT_CONFIDENCE,
+      rationale: rationale("the most common colour"),
+      basis: "heuristic"
+    });
+    const fg = palette.slice(1).map((p) => ({ p, ratio: contrastRatio(parseColor(p.hex) ?? bgRgb, bgRgb) })).filter((x) => x.ratio >= 3).sort((a, b) => b.ratio - a.ratio)[0];
+    if (fg) {
+      inferences.push({
+        token: "color.semantic.foreground",
+        value: `{color.palette.${fg.p.name}}`,
+        confidence: SCREENSHOT_CONFIDENCE,
+        rationale: rationale(
+          `the colour with the strongest contrast against the background (${round4(fg.ratio, 1)}:1)`
+        ),
+        basis: "heuristic"
+      });
+    }
+    const accent = palette.filter((p) => p.chromatic && p.share >= 2e-3).sort((a, b) => b.oklch[1] * Math.sqrt(b.share) - a.oklch[1] * Math.sqrt(a.share))[0];
+    if (accent) {
+      inferences.push({
+        token: "color.semantic.primary",
+        value: `{color.palette.${accent.name}}`,
+        confidence: SCREENSHOT_CONFIDENCE - 0.1,
+        rationale: rationale("the most saturated colour that covers a visible area"),
+        basis: "heuristic"
+      });
+    }
+  }
+  const bgLuminance = bg ? bg.oklch[0] : 1;
+  const widths = [...new Set(inputs.map((i) => i.raster.width))].sort((a, b) => a - b);
+  const first = inputs[0];
+  const viewports = inputs.map((i) => ({
+    name: viewportName(i.raster.width),
+    width: i.raster.width,
+    height: i.raster.height,
+    scrollHeight: i.raster.height,
+    rootFontSize: 16,
+    bodyFontSize: null,
+    h1FontSize: null,
+    maxContainerWidth: null,
+    maxGridColumns: null,
+    navigationVisible: false,
+    visibleElements: 0,
+    horizontalOverflow: false
+  }));
+  const primaryWidth = widths.includes(1440) ? 1440 : widths[widths.length - 1] ?? 0;
+  const label = `screenshots (${inputs.map((i) => i.name).join(", ")})`;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    reference: {
+      urls: [label],
+      primaryViewport: viewportName(primaryWidth),
+      lang: "und"
+    },
+    stats: {
+      pages: inputs.length,
+      captures: inputs.length,
+      elementsAnalyzed: 0,
+      uniqueStyles: 0,
+      stylesheetsAccessible: 0,
+      stylesheetsInaccessible: 0
+    },
+    colors: { palette, gradients: [], customProperties: [], themeColorMeta: null },
+    typography: {
+      rootFontSize: 16,
+      families: [],
+      styles: [],
+      roles: [],
+      scale: { sizes: [], ratio: null, ratioConfidence: 0 }
+    },
+    spacing: {
+      baseUnit: null,
+      baseCoverage: 0,
+      scale: [],
+      byProperty: { padding: [], margin: [], gap: [] }
+    },
+    shapes: { radii: [], borders: [] },
+    effects: { shadows: [], textShadows: [], backdropFilters: [], filters: [], opacities: [] },
+    motion: {
+      durations: [],
+      delays: [],
+      easings: [],
+      properties: [],
+      transitions: [],
+      animatedElements: 0,
+      keyframes: 0,
+      reducedMotionSupport: false
+    },
+    layout: {
+      containerWidths: [],
+      display: {},
+      gridColumns: [],
+      textAlign: {},
+      justifyContent: {},
+      breakpoints: [],
+      density: {
+        label: "comfortable",
+        medianPadding: null,
+        medianGap: null,
+        medianBodyLineHeight: null,
+        elementsPerViewport: 0
+      }
+    },
+    responsive: { viewports, observations: [] },
+    components: [],
+    accessibility: {
+      contrastSamples: 0,
+      lowContrast: [],
+      medianBodyContrast: null,
+      minFontSize: null,
+      smallTextShare: 0,
+      focusVisibleRules: 0,
+      focusRules: 0,
+      reducedMotionSupport: false,
+      lang: "und"
+    },
+    themes: {
+      schemes: [
+        {
+          scheme: bgLuminance < 0.5 ? "dark" : "light",
+          source: "rendered",
+          background: bg?.hex ?? null,
+          foreground: palette.find(
+            (p) => inferences.some(
+              (i) => i.token === "color.semantic.foreground" && i.value === `{color.palette.${p.name}}`
+            )
+          )?.hex ?? null,
+          primary: palette.find(
+            (p) => inferences.some(
+              (i) => i.token === "color.semantic.primary" && i.value === `{color.palette.${p.name}}`
+            )
+          )?.hex ?? null
+        }
+      ],
+      darkMode: "none"
+    },
+    inferences,
+    warnings: [
+      `All values are visual estimates from ${inputs.length} screenshot(s)${first ? ` (first: ${first.raster.width}×${first.raster.height})` : ""}; nothing was measured from styles.`,
+      "Only colours are estimated. Typography, spacing, radii, shadows, motion, layout and components were not analysed.",
+      "Anti-aliasing and images blend into the palette; colours inside photos or gradients can appear as palette entries."
+    ]
+  };
+}
+
+// src/cli/operations.ts
+function number3(value, name, min, max) {
+  if (value === void 0) return void 0;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max)
+    throw new MimicError("INVALID_ARGUMENT", `--${name} must be a number from ${min} to ${max}.`);
+  return n;
+}
+async function compareCommand(argv, print) {
+  const { values, positionals } = parse3(argv, {
+    json: COMMON_OPTIONS.json,
+    help: COMMON_OPTIONS.help,
+    "no-screenshots": { type: "boolean", default: false },
+    min: { type: "string" }
+  });
+  if (values.help) {
+    print(HELP.compare);
+    return 0;
+  }
+  if (positionals.length !== 2) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      "compare needs a reference directory and an implementation directory.",
+      HELP.compare
+    );
+  }
+  const min = number3(values.min, "min", 0, 1);
+  const [refInput = "", implInput = ""] = positionals;
+  const [ref, impl] = await Promise.all([loadAnalysis(refInput), loadAnalysis(implInput)]);
+  const report = compareAnalyses(ref.analysis, impl.analysis, {
+    reference: refInput,
+    implementation: implInput
+  });
+  if (!values["no-screenshots"]) {
+    report.screenshots = await compareScreenshots(ref.dir, impl.dir);
+  }
+  print(values.json ? JSON.stringify(report, null, 2) : formatCompare(report));
+  return min !== void 0 && report.overall < min ? 1 : 0;
+}
+async function auditCommand(argv, print) {
+  const { values, positionals } = parse3(argv, {
+    json: COMMON_OPTIONS.json,
+    help: COMMON_OPTIONS.help,
+    against: { type: "string" },
+    strict: { type: "boolean", default: false },
+    "color-tolerance": { type: "string" },
+    "px-tolerance": { type: "string" },
+    "max-findings": { type: "string" }
+  });
+  if (values.help) {
+    print(HELP.audit);
+    return 0;
+  }
+  if (positionals.length !== 1 || !values.against) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      "audit needs an implementation directory and --against <design system>.",
+      HELP.audit
+    );
+  }
+  const implInput = positionals[0] ?? "";
+  const [impl, system] = await Promise.all([loadAnalysis(implInput), loadSystem(values.against)]);
+  const tolerances = {
+    colorTolerance: number3(values["color-tolerance"], "color-tolerance", 0, 0.5),
+    pxTolerance: number3(values["px-tolerance"], "px-tolerance", 0, 16),
+    maxFindings: number3(values["max-findings"], "max-findings", 1, 100)
+  };
+  const report = auditImplementation(
+    impl.analysis,
+    system,
+    Object.fromEntries(Object.entries(tolerances).filter(([, v]) => v !== void 0))
+  );
+  print(values.json ? JSON.stringify(report, null, 2) : formatAudit(report, implInput));
+  return values.strict && report.findings.some((f) => f.severity === "warn") ? 1 : 0;
+}
+async function blendCommand(argv, print) {
+  const { values, positionals } = parse3(argv, {
+    ...COMMON_OPTIONS,
+    out: { type: "string", short: "o", default: ".mimic-blend" },
+    force: { type: "boolean", default: false }
+  });
+  if (values.help) {
+    print(HELP.blend);
+    return 0;
+  }
+  if (positionals.length !== 1) {
+    throw new MimicError("INVALID_ARGUMENT", "blend needs one selection file.", HELP.blend);
+  }
+  const selectionPath = resolve4(positionals[0] ?? "");
+  if (!existsSync7(selectionPath))
+    throw new MimicError("ARTIFACT_MISSING", `${positionals[0] ?? ""} does not exist.`);
+  let json;
+  try {
+    json = JSON.parse(await readFile5(selectionPath, "utf8"));
+  } catch {
+    throw new MimicError("ARTIFACT_INVALID", "The selection file is not valid JSON.");
+  }
+  const parsed = BlendSelectionSchema.safeParse(json);
+  if (!parsed.success) {
+    const issue2 = parsed.error.issues[0];
+    throw new MimicError(
+      "ARTIFACT_INVALID",
+      `Invalid selection file at ${issue2?.path.join(".") ?? ""}: ${issue2?.message ?? ""}.`,
+      HELP.blend
+    );
+  }
+  const selection = parsed.data;
+  const assignments = resolveAssignments(selection);
+  const base = dirname3(selectionPath);
+  const analyses = Object.fromEntries(
+    await Promise.all(
+      Object.entries(selection.sources).map(
+        async ([alias, path]) => [alias, (await loadAnalysis(resolve4(base, path))).analysis]
+      )
+    )
+  );
+  const { analysis, provenance } = blendAnalyses(analyses, assignments);
+  const outDir = resolveOutDir(values.out);
+  await prepareOutDir(outDir, values.force);
+  const name = selection.name ?? "Blended design language";
+  const manifest = await writeDerivedArtifacts({
+    outDir,
+    analysis,
+    acquisition: "blend",
+    methods: [
+      "sections of existing analyses combined by an explicit selection; nothing re-measured"
+    ],
+    viewports: [],
+    screenshots: [],
+    limitations: [
+      "A blend combines measurements from different references. They were not tested together."
+    ],
+    designMd: (md) => `${md.replace(/^name: .*$/m, `name: ${JSON.stringify(name)}`).replace(
+      /^description: .*$/m,
+      `description: ${JSON.stringify(`Blend of ${Object.keys(selection.sources).length} references by Mimic Design. Semantic roles are inferred; review before use.`)}`
+    ).replace(/^# Design System: .*$/m, `# Design System: ${name}`).replace(/^> Reference: .*$/m, `> Blend of: ${analysis.reference.urls.join(", ")}.`).trimEnd()}
+
+${formatProvenance(provenance)}`
+  });
+  await writeFile5(
+    join9(outDir, "blend.json"),
+    `${JSON.stringify({ name, createdAt: manifest.createdAt, provenance }, null, 2)}
+`
+  );
+  const designMd = await readFile5(join9(outDir, "DESIGN.md"), "utf8");
+  print(
+    values.json ? JSON.stringify({ outDir, provenance, manifest }, null, 2) : buildSummary(analysis, manifest, outDir, designMd)
+  );
+  return 0;
+}
+async function screenshotsCommand(argv, print) {
+  const { values, positionals } = parse3(argv, {
+    ...COMMON_OPTIONS,
+    force: { type: "boolean", default: false }
+  });
+  if (values.help) {
+    print(HELP.screenshots);
+    return 0;
+  }
+  if (positionals.length === 0 || positionals.length > 8) {
+    throw new MimicError(
+      "INVALID_ARGUMENT",
+      "screenshots needs 1 to 8 PNG files.",
+      HELP.screenshots
+    );
+  }
+  const inputs = await Promise.all(
+    positionals.map(async (file) => {
+      const path = resolve4(file);
+      if (!existsSync7(path)) throw new MimicError("ARTIFACT_MISSING", `${file} does not exist.`);
+      const buffer = await readFile5(path);
+      return { name: basename(file), path, raster: decodePng(buffer, basename(file)) };
+    })
+  );
+  const analysis = analyzeScreenshots(inputs);
+  const outDir = resolveOutDir(values.out);
+  await prepareOutDir(outDir, values.force);
+  await mkdir5(join9(outDir, "screenshots"), { recursive: true });
+  const seen = /* @__PURE__ */ new Map();
+  const shots = [];
+  for (const [index, input] of inputs.entries()) {
+    const viewport = analysis.responsive.viewports[index]?.name ?? `w${input.raster.width}`;
+    const n = (seen.get(viewport) ?? 0) + 1;
+    seen.set(viewport, n);
+    const file = n === 1 ? `${viewport}.png` : `page-${n}-${viewport}.png`;
+    await copyFile2(input.path, join9(outDir, "screenshots", file));
+    shots.push({ path: `screenshots/${file}`, page: n - 1, viewport, colorScheme: "light" });
+  }
+  const manifest = await writeDerivedArtifacts({
+    outDir,
+    analysis,
+    acquisition: "screenshots",
+    methods: ["dominant-colour quantisation of screenshot pixels (visual estimate)"],
+    viewports: analysis.responsive.viewports.map((v) => ({
+      name: v.name,
+      width: v.width,
+      height: v.height,
+      isMobile: v.width < 600
+    })),
+    screenshots: shots,
+    limitations: [
+      "No browser was used: only colours are estimated, from pixels. Every value is visually estimated."
+    ],
+    tokens: (tree) => {
+      markEstimated(tree);
+    }
+  });
+  const designMd = await readFile5(join9(outDir, "DESIGN.md"), "utf8");
+  print(
+    values.json ? JSON.stringify({ outDir, manifest }, null, 2) : buildSummary(analysis, manifest, outDir, designMd)
+  );
+  return 0;
+}
+function markEstimated(node2) {
+  for (const [key2, child] of Object.entries(node2)) {
+    if (key2.startsWith("$") && key2 !== "$extensions") continue;
+    if (typeof child !== "object" || child === null || Array.isArray(child)) continue;
+    const obj = child;
+    if ("$value" in obj) {
+      const extensions = obj.$extensions ?? {};
+      const mimic = extensions["design.mimic"] ?? {};
+      const confidence = typeof mimic.confidence === "number" ? mimic.confidence : 1;
+      const notes = Array.isArray(mimic.notes) ? mimic.notes : [];
+      obj.$extensions = {
+        ...extensions,
+        "design.mimic": {
+          ...mimic,
+          status: "inferred",
+          confidence: Math.min(confidence, 0.4),
+          sources: ["screenshot"],
+          notes: [...notes, "visually estimated from screenshots"]
+        }
+      };
+    } else if (key2 !== "$extensions") {
+      markEstimated(obj);
+    }
+  }
 }
 
 // src/cli/main.ts
@@ -13221,6 +14883,14 @@ async function main(argv, print = console.log, log = console.error) {
         return await validateCommand(rest, print);
       case "inspect":
         return await inspectCommand(rest, print);
+      case "compare":
+        return await compareCommand(rest, print);
+      case "audit":
+        return await auditCommand(rest, print);
+      case "blend":
+        return await blendCommand(rest, print);
+      case "screenshots":
+        return await screenshotsCommand(rest, print);
       case "doctor":
         return await doctorCommand(rest, print);
       case "version":

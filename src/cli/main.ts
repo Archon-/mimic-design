@@ -9,6 +9,7 @@ import {
   validateCommand,
   type Print,
 } from './commands.ts';
+import { auditCommand, blendCommand, compareCommand, screenshotsCommand } from './operations.ts';
 
 /** CLI entry point. Returns the process exit code (0 ok, 1 failure, 2 usage error). */
 export async function main(
@@ -29,6 +30,14 @@ export async function main(
         return await validateCommand(rest, print);
       case 'inspect':
         return await inspectCommand(rest, print);
+      case 'compare':
+        return await compareCommand(rest, print);
+      case 'audit':
+        return await auditCommand(rest, print);
+      case 'blend':
+        return await blendCommand(rest, print);
+      case 'screenshots':
+        return await screenshotsCommand(rest, print);
       case 'doctor':
         return await doctorCommand(rest, print);
       case 'version':
