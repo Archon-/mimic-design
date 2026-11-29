@@ -25,21 +25,32 @@ something is missing. It also reports whether Impeccable is installed and whethe
 node mimic.mjs analyze <url> [url…] [options]
 ```
 
-| Option                 | Default                 | Description                                                                                        |
-| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `--out, -o <dir>`      | `.mimic`                | Output directory. Must be new, empty, or contain only Mimic files.                                 |
-| `--viewports <list>`   | `mobile,tablet,desktop` | Presets or `name:WxH` / `WxH` (240–3840 × 240–4320).                                               |
-| `--screenshots <mode>` | `viewport`              | `viewport`, `full` (height-capped at 8000px) or `none`.                                            |
-| `--dark <mode>`        | `auto`                  | Extra dark capture: `auto` (when stylesheets use `prefers-color-scheme: dark`), `always`, `never`. |
-| `--max-elements <n>`   | `1500`                  | Elements per capture (50–10000), prioritised by semantics and area.                                |
-| `--max-pages <n>`      | `3`                     | URLs per run (1–10), same origin. No crawling.                                                     |
-| `--max-requests <n>`   | `500`                   | Network requests per page load.                                                                    |
-| `--timeout <ms>`       | `30000`                 | Navigation timeout.                                                                                |
-| `--total-timeout <ms>` | `180000`                | Budget for the whole browser session.                                                              |
-| `--allow-private`      | off                     | Allow private/LAN/link-local destinations (never cloud metadata).                                  |
-| `--force`              | off                     | Replace an existing analysis in `--out`.                                                           |
-| `--json`               | off                     | Print the manifest instead of the summary.                                                         |
-| `--quiet, -q`          | off                     | No progress lines on stderr.                                                                       |
+| Option                 | Default                 | Description                                                                                                                |
+| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `--out, -o <dir>`      | `.mimic`                | Output directory. Must be new, empty, or contain only Mimic files.                                                         |
+| `--viewports <list>`   | `mobile,tablet,desktop` | Presets or `name:WxH` / `WxH` (240–3840 × 240–4320).                                                                       |
+| `--screenshots <mode>` | `viewport`              | `viewport`, `full` (height-capped at 8000px) or `none`.                                                                    |
+| `--dark <mode>`        | `auto`                  | Extra dark capture: `auto` (when stylesheets use `prefers-color-scheme: dark`), `always`, `never`, or `class` (see below). |
+| `--max-elements <n>`   | `1500`                  | Elements per capture (50–10000), prioritised by semantics and area.                                                        |
+| `--max-pages <n>`      | `3`                     | URLs per run (1–10), same origin. No crawling.                                                                             |
+| `--max-requests <n>`   | `500`                   | Network requests per page load.                                                                                            |
+| `--timeout <ms>`       | `30000`                 | Navigation timeout.                                                                                                        |
+| `--total-timeout <ms>` | `180000`                | Budget for the whole browser session.                                                                                      |
+| `--allow-private`      | off                     | Allow private/LAN/link-local destinations (never cloud metadata).                                                          |
+| `--force`              | off                     | Replace an existing analysis in `--out`.                                                                                   |
+| `--json`               | off                     | Print the manifest instead of the summary.                                                                                 |
+| `--quiet, -q`          | off                     | No progress lines on stderr.                                                                                               |
+
+### Rendering a class-based dark theme
+
+Many sites switch themes with a class or attribute on `<html>` (`.dark`, `data-theme="dark"`)
+instead of `prefers-color-scheme`. By default Mimic only reports such a theme from its CSS
+declarations. With `--dark class` it also renders it: after the light capture it sets the
+conventional dark class and attributes (`dark`, `theme-dark`, `data-theme`, `data-mode`,
+`data-color-scheme` and `data-bs-theme`) on `<html>`, waits briefly, and captures again. This is
+the one change Mimic makes to a page, it uses a fixed script, and nothing is clicked or typed.
+Page scripts that watch the DOM can react to it, so use it deliberately. If no class-based dark
+theme is declared in the readable stylesheets, the run warns and captures nothing extra.
 
 ## ingest
 
@@ -61,6 +72,66 @@ node mimic.mjs inspect manifest.warnings
 
 Prints one section of `analysis.json` (or of `manifest` or `tokens`) as JSON, so an agent can
 read what it needs without loading the whole file.
+
+## compare
+
+```bash
+node mimic.mjs compare <reference-dir> <implementation-dir> [--no-screenshots] [--min <0-1>] [--json]
+```
+
+Diffs two analyses (output directories or `analysis.json` files) without opening a browser:
+colours, typography, spacing, shapes, layout, motion and components. Each section gets a score
+from 0 to 1 and a list of concrete differences. When both directories have screenshots, it adds a
+coarse similarity per viewport and colour scheme. `--min` exits 1 when the overall match is
+below the value. Analyze the implementation first, for example with `--out .mimic/implementation`.
+
+## audit
+
+```bash
+node mimic.mjs audit <implementation-dir> --against <system> [--strict] [--json]
+```
+
+Lists colours, font families, font sizes, spacing values and radii that the implementation uses
+and the design system does not define. `--against` accepts a `DESIGN.md`, a `tokens.json`, an
+`analysis.json` or an output directory (read from its `tokens.json`, so rejected tokens are
+excluded). Each category reports the share of usage that sits on the system. `--strict` exits 1
+when any value breaks it. Tune matching with `--color-tolerance` (OKLab distance, default
+0.025), `--px-tolerance` (default 0.5) and `--max-findings` (default 10 per category).
+
+## blend
+
+```bash
+node mimic.mjs blend <selection.json> [--out <dir>] [--force] [--json]
+```
+
+Builds one design system from sections of several analyses. The selection file names the
+sources and assigns each section (`colors`, `typography`, `spacing`, `shapes`, `effects`,
+`motion`, `layout`, `components`) to one of them:
+
+```json
+{
+  "name": "Site A colours, Site B type",
+  "sources": { "a": "./.mimic/a", "b": "./.mimic/b" },
+  "default": "a",
+  "use": { "typography": "b" }
+}
+```
+
+Paths are relative to the selection file. Every section needs a source and at least two sources
+must be used. Nothing is re-measured. The output (default `.mimic-blend`) has the usual
+artifacts plus `blend.json` and a Blend Provenance section in `DESIGN.md`.
+
+## screenshots
+
+```bash
+node mimic.mjs screenshots <file.png…> [--out <dir>] [--force] [--json]
+```
+
+Estimates a colour system from 1 to 8 PNG screenshots when no browser can be used. Only colours
+are estimated, from pixels; typography, spacing, shapes and layout are not analysed. Every token
+is marked `inferred` with a confidence of 0.4 or lower, and the manifest records `screenshots`
+as the acquisition method. PNG files must be non-interlaced with 8 bits per channel, which is
+what browsers and screenshot tools write.
 
 ## validate
 

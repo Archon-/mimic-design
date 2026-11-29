@@ -1,6 +1,6 @@
 {
   "name": "mimic-design",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Portable Agent Skill that reverse-engineers the visual design language of websites into implementation-ready design systems.",
   "keywords": [

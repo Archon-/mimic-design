@@ -122,6 +122,8 @@ export const CollectorResultSchema = z.object({
     rulesScanned: z.number().int().min(0),
     truncated: z.boolean(),
     prefersDark: z.boolean(),
+    /** Rules whose selector targets a conventional dark-theme class or attribute. */
+    classDarkRules: z.number().int().min(0).default(0),
     prefersReducedMotion: z.boolean(),
     keyframes: z.number().int().min(0),
   }),
@@ -164,6 +166,8 @@ export const CaptureSchema = z.object({
     isMobile: z.boolean(),
   }),
   colorScheme: z.enum(['light', 'dark']),
+  /** How a dark capture was produced: media emulation (default) or a toggled theme class. */
+  themeTrigger: z.enum(['media', 'class']).optional(),
   screenshot: short(200).nullable(),
   data: CollectorResultSchema,
 });
@@ -174,6 +178,9 @@ export const ACQUISITION_METHODS = [
   'playwright-mcp',
   'chrome-devtools-mcp',
   'other-browser',
+  /** Derived without a browser: a blend of analyses or an estimate from screenshots. */
+  'blend',
+  'screenshots',
 ] as const;
 export type AcquisitionMethod = (typeof ACQUISITION_METHODS)[number];
 

@@ -31,7 +31,8 @@ export interface AcquireOptions {
   limits: Limits;
   allowPrivate: boolean;
   /** Capture an additional dark rendering when stylesheets declare `prefers-color-scheme: dark`. */
-  darkMode: 'auto' | 'never' | 'always';
+  /** `class` renders a declared class-based dark theme by toggling it on `<html>` (opt-in). */
+  darkMode: 'auto' | 'never' | 'always' | 'class';
   resolver?: PolicyOptions['resolver'];
   /** Inject a Playwright module (tests). */
   playwright?: PlaywrightModule;
@@ -228,6 +229,36 @@ export async function acquire(options: AcquireOptions): Promise<AcquireResult> {
             isPrimary &&
             (options.darkMode === 'always' ||
               (options.darkMode === 'auto' && data.stylesheets.prefersDark));
+          const hasClassDark =
+            data.stylesheets.classDarkRules > 0 ||
+            data.customProperties.some((p) => p.scope === 'class-dark');
+          if (isPrimary && options.darkMode === 'class') {
+            if (!hasClassDark) {
+              warnings.push(
+                'No class-based dark theme was declared in the readable stylesheets, so --dark class captured nothing.',
+              );
+            } else {
+              if (Date.now() > deadline) throw budgetError(limits);
+              await evaluateInIsolatedWorld(page, ENABLE_DARK_CLASSES);
+              await page.waitForTimeout(250);
+              const darkShot = await takeScreenshot(
+                page,
+                options,
+                pageIndex,
+                viewport,
+                'dark',
+                screenshots,
+              );
+              const darkData = await runCollector(page, limits, warnings, `${viewport.name}-dark`);
+              captures.push({
+                viewport,
+                colorScheme: 'dark',
+                themeTrigger: 'class',
+                screenshot: darkShot,
+                data: darkData,
+              });
+            }
+          }
           if (wantDark) {
             if (Date.now() > deadline) throw budgetError(limits);
             await page.emulateMedia({ colorScheme: 'dark' });
@@ -434,6 +465,23 @@ async function takeScreenshot(
  * JSON to inject content into the measurements.
  */
 async function evaluateIsolated(page: Page, options: CollectorOptions): Promise<unknown> {
+  return evaluateInIsolatedWorld(page, `(${collectPage.toString()})(${JSON.stringify(options)})`);
+}
+
+/**
+ * The only page change Mimic makes, and only with `--dark class`: the conventional dark-theme
+ * class and attributes are set on `<html>` so the declared theme can be measured as rendered.
+ * Fixed script, no page-derived values; nothing is clicked, typed or submitted.
+ */
+const ENABLE_DARK_CLASSES = `(() => {
+  const root = document.documentElement;
+  root.classList.add('dark', 'theme-dark');
+  for (const name of ['data-theme', 'data-mode', 'data-color-scheme', 'data-bs-theme']) {
+    root.setAttribute(name, 'dark');
+  }
+})()`;
+
+async function evaluateInIsolatedWorld(page: Page, expression: string): Promise<unknown> {
   const cdp = await page.context().newCDPSession(page);
   try {
     const { frameTree } = await cdp.send('Page.getFrameTree');
@@ -443,7 +491,7 @@ async function evaluateIsolated(page: Page, options: CollectorOptions): Promise<
       grantUniveralAccess: false,
     });
     const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
-      expression: `(${collectPage.toString()})(${JSON.stringify(options)})`,
+      expression,
       contextId: executionContextId,
       returnByValue: true,
       awaitPromise: false,

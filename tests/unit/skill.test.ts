@@ -2,6 +2,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TOOL_VERSION } from '../../src/version.ts';
 import { describe, expect, it } from 'vitest';
 import { checkSkill, parseFrontMatter } from '../../scripts/check-skill.ts';
 import { validateTokens } from '../../src/schemas/dtcg.ts';
@@ -20,7 +21,7 @@ describe('Agent Skill package', () => {
   it('parses front matter', async () => {
     const parsed = parseFrontMatter(await readFile(join(skillDir, 'SKILL.md'), 'utf8'));
     expect(parsed?.data.name).toBe('mimic-design');
-    expect(parsed?.data.metadata).toMatchObject({ version: '0.1.0' });
+    expect(parsed?.data.metadata).toMatchObject({ version: TOOL_VERSION });
   });
 
   it('detects spec violations', async () => {

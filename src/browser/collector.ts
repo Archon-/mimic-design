@@ -646,6 +646,7 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
   let inaccessible = 0;
   let sheetsTruncated = false;
   let mediaPrefersDark = false;
+  let classDarkRules = 0;
   let mediaReducedMotion = false;
 
   function handleStateRule(selector: string, style: CSSStyleDeclaration): void {
@@ -719,6 +720,7 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
             : `${parentSelector} ${selector}`;
         }
         const style = rule.style;
+        if (style.length > 0 && classifyScope(selector, media) === 'class-dark') classDarkRules++;
         for (let i = 0; i < style.length; i++) {
           const name = style.item(i);
           if (!name.startsWith('--')) continue;
@@ -863,6 +865,7 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
       rulesScanned,
       truncated: sheetsTruncated,
       prefersDark: mediaPrefersDark,
+      classDarkRules,
       prefersReducedMotion: mediaReducedMotion,
       keyframes,
     },

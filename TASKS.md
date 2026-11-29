@@ -70,16 +70,21 @@ Legend: **AC** = acceptance criteria.
 
 ## Phase 3 — Advanced design intelligence
 
-- [ ] Blend: combine selected characteristics from multiple analyses into one system.
+- [x] Blend: combine selected characteristics from multiple analyses into one system.
   - AC: `blend` takes ≥ 2 analysis directories plus a selection file; provenance kept per token.
-- [ ] Compare: implementation vs reference (Pixelmatch similarity + measured token diffs).
+  - Done in 0.2.0: provenance is kept per section (`blend.json`, Blend Provenance in DESIGN.md); tokens inherit their section's source. Per-token overrides are not supported.
+- [x] Compare: implementation vs reference (screenshot similarity + measured token diffs).
   - AC: report with per-viewport similarity and token deltas; tests on fixture pairs.
-- [ ] Audit: implementation vs DESIGN.md (off-system colours, spacing, radii, type styles).
+  - Done in 0.2.0. Similarity uses a built-in PNG decoder and a pixelmatch-style YIQ metric on a coarse grid (no extra dependency), so it is a rough signal, not a visual regression tool.
+- [x] Audit: implementation vs DESIGN.md (off-system colours, spacing, radii, type styles).
   - AC: findings with element counts; no false positives on the fixture that defines the system.
-- [ ] Screenshot-only analysis (palette quantisation, layout estimates) when no browser is available.
+  - Done in 0.2.0. Against its own `analysis.json` the fixture audits at 100%. Against its `tokens.json` one finding remains (a 12px style that is not a type role); that is intended, because only roles are tokens.
+- [~] Screenshot-only analysis (palette quantisation, layout estimates) when no browser is available.
   - AC: all values labelled `visually-estimated`; works offline.
+  - Done in 0.2.0 for colours (`mimic.mjs screenshots`): tokens are `inferred`, confidence ≤ 0.4, noted as visually estimated. Layout, type and spacing estimates are not implemented.
 - [ ] Interaction-state probing (opt-in hover/focus on non-submitting elements).
-- [ ] Render class-based dark themes (opt-in: toggle `.dark` / `data-theme` on `<html>` in an isolated context) instead of only reporting declarations.
+- [x] Render class-based dark themes (opt-in: toggle `.dark` / `data-theme` on `<html>` in an isolated context) instead of only reporting declarations.
+  - Done in 0.2.0 as `analyze --dark class`; integration tests on the class-theme fixture. Only the conventional class and attribute names are toggled.
 - [ ] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
   - AC: never clicks, types or submits; documented safety rules.
 - [ ] Component-level extraction (per-component token sets and HTML-free specs).

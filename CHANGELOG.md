@@ -6,8 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 
+- `compare <reference> <implementation>`: measured differences per section (colours,
+  typography, spacing, shapes, layout, motion, components) and coarse screenshot similarity per
+  viewport, with `--min` for CI use.
+- `audit <implementation> --against <system>`: off-system colours, font families, font sizes,
+  spacing values and radii against a DESIGN.md, `tokens.json`, `analysis.json` or output
+  directory (rejected tokens excluded), with `--strict`.
+- `blend <selection.json>`: one design system from sections of several analyses, with
+  provenance in `blend.json` and in DESIGN.md.
+- `screenshots <png…>`: colour estimate from PNG screenshots when no browser is available. Every
+  token is `inferred` with confidence 0.4 or lower.
+- `analyze --dark class`: renders a declared class-based dark theme by setting the conventional
+  dark class and attributes on `<html>`, and captures it with `themeTrigger: "class"`.
+- The collector reports `classDarkRules` (rules that target a conventional dark-theme selector),
+  so `--dark class` also works for themes declared without custom properties.
+- Built-in PNG decoder and similarity metric (no new dependency).
+- Skill references `operations.md` (the new commands) and `untrusted-content.md`.
 - Getting started guide (`docs/getting-started.md`) covering installation, first-run setup,
   reviewing results, exporting, using the tokens and common errors.
 - Logo, dark-mode variant and social preview image in `docs/assets/`.
@@ -22,9 +40,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- README rewritten with the logo, badges, a short quick start and a documentation index.
-- Clearer wording across the docs. The skill distribution notes now cover installing from
-  GitHub.
+- Schema version 1.1.0: the `blend` and `screenshots` acquisition methods. Analyses from 0.1.0
+  remain readable.
+- `ingest` accepts only the browser methods (`playwright-mcp`, `chrome-devtools-mcp`,
+  `other-browser`).
+- README rewritten with the logo, badges, a short quick start and a documentation index. The
+  README, CLI reference, planning and skill documents describe Compare, Audit and Blend as
+  implemented.
 - TASKS.md marks the CI workflow as done; it passes on GitHub Actions.
 
 ## [0.1.0] - 2026-11-29

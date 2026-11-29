@@ -1,5 +1,5 @@
 () => {
-  /* // GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.1.0). // Mimic Design in-page collector. Returns design measurements as JSON; reads no text content, cookies, storage or form values. Run with Playwright MCP browser_evaluate or Chrome DevTools MCP evaluate_script, save the result to a file, then: node mimic.mjs ingest <file>.  */
+  /* // GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.2.0). // Mimic Design in-page collector. Returns design measurements as JSON; reads no text content, cookies, storage or form values. Run with Playwright MCP browser_evaluate or Chrome DevTools MCP evaluate_script, save the result to a file, then: node mimic.mjs ingest <file>.  */
   function collectPage(options) {
     const maxElements = options?.maxElements ?? 1500;
     const maxStyleRules = options?.maxStyleRules ?? 25e3;
@@ -517,6 +517,7 @@
     let inaccessible = 0;
     let sheetsTruncated = false;
     let mediaPrefersDark = false;
+    let classDarkRules = 0;
     let mediaReducedMotion = false;
     function handleStateRule(selector, style) {
       if (stateRulesScanned >= 400) return;
@@ -581,6 +582,7 @@
             selector = selector.includes("&") ? selector.replace(/&/g, parentSelector) : `${parentSelector} ${selector}`;
           }
           const style = rule.style;
+          if (style.length > 0 && classifyScope(selector, media) === "class-dark") classDarkRules++;
           for (let i = 0; i < style.length; i++) {
             const name = style.item(i);
             if (!name.startsWith("--")) continue;
@@ -712,6 +714,7 @@
         rulesScanned,
         truncated: sheetsTruncated,
         prefersDark: mediaPrefersDark,
+        classDarkRules,
         prefersReducedMotion: mediaReducedMotion,
         keyframes
       },
