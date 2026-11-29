@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest a new capability or an improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [TASKS.md](https://github.com/Archon-/mimic-design/blob/main/TASKS.md) first. Compare, Audit, Blend and several exporters are already planned, and a comment on an existing task is just as useful.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation you ran into, not only the solution you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Extraction (colours, type, spacing, layout, components)
+        - Tokens and exports
+        - DESIGN.md
+        - Skill instructions and references
+        - CLI
+        - Browser acquisition and security
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

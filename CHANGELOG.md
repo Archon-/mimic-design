@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Getting started guide (`docs/getting-started.md`) covering installation, first-run setup,
+  reviewing results, exporting, using the tokens and common errors.
+- Logo, dark-mode variant and social preview image in `docs/assets/`.
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue forms, a pull request template and a Dependabot
+  configuration.
+- `author`, `homepage`, `repository` and `bugs` fields in `package.json`.
+
+### Changed
+
+- README rewritten with the logo, badges, a short quick start and a documentation index.
+- Clearer wording across the docs. The skill distribution notes now cover installing from
+  GitHub.
+- TASKS.md marks the CI workflow as done; it passes on GitHub Actions.
+
 ## [0.1.0] - 2026-11-29
 
 Initial MVP (not yet published).

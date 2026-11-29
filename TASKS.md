@@ -15,9 +15,9 @@ Legend: **AC** = acceptance criteria.
   - AC: `pnpm install`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck` pass on a clean clone.
 - [x] Pin toolchain (`packageManager`, exact dependency versions, Node engine).
   - AC: `package.json` has no ranges; versions verified as current stable and compatible.
-- [ ] CI workflow (install, browsers, lint, format, typecheck, build, bundle freshness, tests, skill runtime).
+- [x] CI workflow (install, browsers, lint, format, typecheck, build, bundle freshness, tests, skill runtime).
   - AC: `.github/workflows/ci.yml` runs every check `pnpm verify` runs locally.
-  - Status: written and every step verified locally; **not yet run on GitHub Actions** (repository not pushed).
+  - Status: passing on GitHub Actions since the first push to `main` (2026-11-29).
 - [x] Repository documentation (README, PLANNING, TASKS, AGENTS, CLAUDE, CONTRIBUTING, CHANGELOG, LICENSE).
   - AC: docs describe only implemented behaviour as implemented; planned work is labelled.
 
@@ -100,6 +100,7 @@ Legend: **AC** = acceptance criteria.
 
 - [ ] Publish the repository and verify `npx skills add Archon-/mimic-design` end to end on Claude Code, Codex and Cursor.
   - AC: install + first-run setup + analysis succeed in each agent; README commands confirmed.
+  - Status: repository is public. Verified for the Claude Code target with `skills@1.9.1` (install from GitHub, `doctor`, setup, `analyze`, `validate`, draft refusal on `export`). Codex and Cursor not yet verified.
 - [ ] Release process (CHANGELOG, tags, bundle provenance).
 - [ ] Optional npm package / standalone CLI (`npx mimic-design analyze`).
 - [ ] MCP server exposing analyze/inspect.

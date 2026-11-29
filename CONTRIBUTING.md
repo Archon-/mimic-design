@@ -1,7 +1,8 @@
 # Contributing to Mimic Design
 
-Thanks for helping. This guide covers the common kinds of contributions. Read
-[AGENTS.md](AGENTS.md) for conventions and the definition of done; it applies to humans too.
+Thanks for helping. This guide covers the usual kinds of contributions. [AGENTS.md](AGENTS.md)
+has the conventions and the definition of done, and it applies to people as well as agents.
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Setup
 
@@ -15,8 +16,9 @@ pnpm verify
 
 ## Workflow
 
-1. Open an issue or describe the change in the PR: problem, approach, trade-offs.
-2. Make the change with tests. Keep PRs focused.
+1. Open an issue first for anything larger than a small fix, using the bug or feature template.
+   For small fixes, explain the problem and your approach in the pull request.
+2. Make the change with tests. Keep pull requests focused on one thing.
 3. If you touched `src/`, run `pnpm build:skill` and commit the regenerated
    `skills/mimic-design/scripts/mimic.mjs` / `collector.js`.
 4. Update docs (README, PLANNING, TASKS, skill references) and add a CHANGELOG entry.
@@ -66,6 +68,20 @@ them so every interesting value is intentional (colours, spacing scale, type lev
 the intent in a comment, avoid external resources (except deliberate security cases), and
 assert the measured values in `tests/integration/`.
 
+## Updating Playwright
+
+Playwright is pinned in two places that must stay identical: the root `package.json` and
+`skills/mimic-design/scripts/package.json` with its lockfile. Dependabot skips it for that
+reason. To update it:
+
+```bash
+# 1. set the new version in both package.json files, then:
+pnpm install
+npm install --prefix skills/mimic-design/scripts --package-lock-only --ignore-scripts
+pnpm browsers:install
+pnpm verify
+```
+
 ## Bug fixes
 
 Add a failing test first (unit or fixture-based), then fix. For extraction bugs on a public
@@ -73,5 +89,5 @@ site, reproduce the relevant CSS in a fixture instead of testing against the sit
 
 ## Security issues
 
-Do not open a public issue for vulnerabilities (for example SSRF bypasses or prompt-injection
-vectors). Contact the maintainers privately through the repository's security advisory feature.
+Please don't open a public issue for a vulnerability, such as an SSRF bypass or a prompt-injection
+vector. [SECURITY.md](SECURITY.md) explains how to report it privately.
