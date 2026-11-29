@@ -1,7 +1,7 @@
 # Example prompts
 
-The skill activates from natural requests; naming it explicitly ("use mimic-design") helps when
-several design skills are installed.
+The skill picks up ordinary requests about a site's design. Mention it by name ("use
+mimic-design") when you have several design skills installed.
 
 ## Claude Code
 

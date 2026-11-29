@@ -14,6 +14,15 @@
     "cursor"
   ],
   "license": "MIT",
+  "author": "Archon- (https://github.com/Archon-)",
+  "homepage": "https://github.com/Archon-/mimic-design#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Archon-/mimic-design.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Archon-/mimic-design/issues"
+  },
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {

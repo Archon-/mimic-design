@@ -1,7 +1,9 @@
 # Artifacts
 
-All JSON artifacts carry `schemaVersion` (currently `1.0.0`). The zod schemas in `src/schemas/`
-are the normative definitions; `mimic.mjs validate` checks them.
+An analysis writes these files to `.mimic/` (or the folder passed with `--out`). Screenshots are
+skipped with `--screenshots none`; the `-dark` and `page-<n>` variants only appear for dark
+captures and multi-page runs. Each JSON artifact has a `schemaVersion`, currently `1.0.0`. The zod schemas in `src/schemas/` define the
+formats, and `mimic.mjs validate` checks a run against them.
 
 | File                | Schema                               | Notes                                                                                                                                                                                                                    |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

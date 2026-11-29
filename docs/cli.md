@@ -1,8 +1,9 @@
 # CLI reference
 
-The skill runtime is one file: `skills/mimic-design/scripts/mimic.mjs` (Node.js 22+). Inside an
-installed skill, replace the path with `<skill-dir>/scripts/mimic.mjs`. In this repository,
-`pnpm analyze`, `pnpm validate:artifacts` and `pnpm doctor` are shortcuts.
+Your agent normally runs these commands for you (see [Getting started](getting-started.md)). You
+can also run them yourself. The whole runtime is one file, `skills/mimic-design/scripts/mimic.mjs`,
+and needs Node.js 22 or newer. In an installed skill the path is `<skill-dir>/scripts/mimic.mjs`.
+In this repository, `pnpm analyze`, `pnpm validate:artifacts` and `pnpm doctor` are shortcuts.
 
 Exit codes: `0` success, `1` failure (error code printed), `2` usage error. Errors print as
 `error [CODE]: message` followed by `hint: …`.
@@ -13,9 +14,10 @@ Exit codes: `0` success, `1` failure (error code printed), `2` usage error. Erro
 node mimic.mjs doctor [--json]
 ```
 
-Reports Node.js, the resolved Playwright version and where it came from (`script` = next to the
-skill, `cwd` = the project), whether Chromium is installed, the setup commands, Impeccable
-presence and project files (`PRODUCT.md`, `DESIGN.md`, `.impeccable/`).
+Shows the Node.js version, the Playwright version it found and where (`script` means next to the
+skill, `cwd` means in the project), whether Chromium is installed, and the setup commands when
+something is missing. It also reports whether Impeccable is installed and whether the project has
+`PRODUCT.md`, `DESIGN.md` or `.impeccable/`.
 
 ## analyze
 
@@ -45,9 +47,9 @@ node mimic.mjs analyze <url> [url…] [options]
 node mimic.mjs ingest <collector-output.json…> [--out <dir>] [--method playwright-mcp|chrome-devtools-mcp|other-browser] [--force]
 ```
 
-Builds the same artifacts from `collector.js` output captured by an MCP browser. Files may wrap
-the JSON in prose or code fences. Viewport names come from the captured width. Screenshots saved
-beforehand to `<out>/screenshots/` are registered in the manifest.
+Builds the usual artifacts from `collector.js` output that an MCP browser captured. The files may
+wrap the JSON in prose or code fences. Viewport names come from the captured width. Screenshots
+saved to `<out>/screenshots/` beforehand are added to the manifest.
 
 ## inspect
 
@@ -57,7 +59,8 @@ node mimic.mjs inspect colors.palette
 node mimic.mjs inspect manifest.warnings
 ```
 
-Prints one section of `analysis.json` (or `manifest`, `tokens`) as JSON.
+Prints one section of `analysis.json` (or of `manifest` or `tokens`) as JSON, so an agent can
+read what it needs without loading the whole file.
 
 ## validate
 
@@ -65,10 +68,10 @@ Prints one section of `analysis.json` (or `manifest`, `tokens`) as JSON.
 node mimic.mjs validate [--out <dir>] [--json]
 ```
 
-Checks `manifest.json` and `analysis.json` against their schemas, `tokens.json` against DTCG
-2025.10 (names, types, values, references), `tokens.css`, and DESIGN.md (front matter with
-`name` and `colors.primary`, duplicate keys/sections, section order, pending interpretation
-blocks). Exit 1 on errors.
+Checks `manifest.json` and `analysis.json` against their schemas and `tokens.json` against DTCG
+2025.10 (names, types, values, references). It also checks `tokens.css` and `DESIGN.md`: front
+matter with `name` and `colors.primary`, duplicate keys or sections, section order and
+unfinished interpretation blocks. Exits with 1 when it finds errors.
 
 ## export
 
@@ -77,8 +80,8 @@ node mimic.mjs export [--out <dir>] [--design-md <path>] [--css <path>] [--token
 node mimic.mjs export --regenerate --force
 ```
 
-- Always regenerates `<out>/tokens.css` from `<out>/tokens.json`, honouring
-  `approved` / `rejected` statuses.
+- Always regenerates `<out>/tokens.css` from `<out>/tokens.json`. Tokens marked `approved` are
+  annotated, and tokens marked `rejected` are left out.
 - `--design-md`, `--css`, `--tokens` copy artifacts into the project. Existing files are never
   overwritten without `--force`; DESIGN.md drafts are refused without `--allow-draft`.
 - `--regenerate` rebuilds every artifact from `raw/capture.json` (for example after upgrading

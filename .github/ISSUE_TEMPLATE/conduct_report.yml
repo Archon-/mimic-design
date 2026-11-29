@@ -1,0 +1,15 @@
+name: Code of conduct report
+description: Ask the maintainer to contact you about a code of conduct problem.
+title: Code of conduct report
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public, so please don't describe what happened here. Leave a way to reach you and the maintainer will get in touch to talk about it confidentially.
+  - type: input
+    id: contact
+    attributes:
+      label: How can the maintainer reach you?
+      description: For example an email address or a handle on a platform with private messages. Anyone can read this issue, so share only contact details you're comfortable making public.
+    validations:
+      required: true

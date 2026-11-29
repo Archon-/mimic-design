@@ -13,8 +13,8 @@
   pinned in the root `package.json`, which a unit test enforces.
 - At runtime `mimic.mjs` resolves Playwright next to itself first (`scripts/node_modules`, then
   parent directories), then from the working directory, otherwise it prints the setup commands.
-- Generated files are committed because the Skills CLI installs from the repository contents.
-  CI rebuilds them and fails on a diff.
+- The generated files are committed, because the Skills CLI installs straight from the
+  repository. CI rebuilds them and fails if the result differs.
 
 ## Automated verification
 
@@ -27,7 +27,8 @@
 
 ## Manual verification with the Skills CLI
 
-Verified with `skills@1.9.1`:
+Verified with `skills@1.9.1`, from a local clone and from GitHub
+(`npx skills add Archon-/mimic-design --skill mimic-design -a claude-code`):
 
 ```bash
 mkdir -p /tmp/mimic-check/project && cd /tmp/mimic-check/project
@@ -48,7 +49,8 @@ Notes:
 
 - The Skills CLI copies the whole skill directory (it skips `.git` and `metadata.json`).
   `scripts/node_modules` is git-ignored and therefore never distributed.
-- Use the setup paths exactly as `doctor` prints them. They are real paths. npm 11 fails
-  (`Missing: scripts@0.1.0 from lock file`) when `--prefix` goes through a symlinked directory
-  such as macOS `/var` → `/private/var`.
-- Once the repository is published, replace the local path with `owner/mimic-design`.
+- Use the setup paths exactly as `doctor` prints them, because they are resolved real paths.
+  npm 11 fails with `Missing: scripts@0.1.0 from lock file` when `--prefix` goes through a
+  symlinked directory such as macOS `/var` (a link to `/private/var`).
+- Only the Claude Code target has been checked so far. Codex and Cursor installs are still on
+  the [task list](../TASKS.md).

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Archon-/mimic-design/security/advisories/new
+    about: Please report security problems privately, not in a public issue.
+  - name: Getting started guide
+    url: https://github.com/Archon-/mimic-design/blob/main/docs/getting-started.md
+    about: Installation, first-run setup and the most common errors.
