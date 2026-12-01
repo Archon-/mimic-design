@@ -92,12 +92,16 @@ Legend: **AC** = acceptance criteria.
 
 ## Phase 4 — Framework integrations
 
-- [ ] Tailwind CSS v4 `@theme` export.
+- [x] Tailwind CSS v4 `@theme` export.
   - AC: generated CSS compiles with Tailwind 4 in a test project.
-- [ ] shadcn/ui theme export (`--background`, `--primary`, … in OKLCH, `@theme inline` mapping).
-- [ ] Figma-compatible tokens (DTCG import path verified with a Figma plugin or Tokens Studio).
+  - Done in 0.3.0 as `export --tailwind`. Unit tests compile the output with `tailwindcss` 4.3.5 and check the generated utilities.
+- [x] shadcn/ui theme export (`--background`, `--primary`, … in OKLCH, `@theme inline` mapping).
+  - Done in 0.3.0 as `export --shadcn`. Roles the site doesn't show are derived or use shadcn's default and are marked in comments. Not run inside a shadcn project.
+- [~] Figma-compatible tokens (DTCG import path verified with a Figma plugin or Tokens Studio).
+  - Done in 0.3.0 as `export --tokens-studio`: hex and `"16px"` string values, references kept. The structure follows the plugin documentation; it has not been imported into Figma.
 - [ ] Optional Impeccable sidecar (`.impeccable/design.json`) export, only if its schema is stable and the user asks.
-- [ ] Style Dictionary configuration example.
+- [x] Style Dictionary configuration example.
+  - `examples/style-dictionary/config.mjs`, run by hand with Style Dictionary 5.8.0 against a Mimic `tokens.json`. CI does not run it.
 
 - [ ] Motion tokens in DESIGN.md front matter once the design.md linter and Impeccable support a `motion` group.
 

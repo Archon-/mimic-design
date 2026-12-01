@@ -6,6 +6,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'examples/style-dictionary/**',
       'coverage/**',
       'node_modules/**',
       'skills/mimic-design/scripts/mimic.mjs',

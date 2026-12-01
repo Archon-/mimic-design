@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+### Added
+
+- `export --tailwind <path>`: Tailwind CSS v4 `@theme` file with dark overrides.
+- `export --shadcn <path>`: shadcn/ui theme in OKLCH (`:root`, `.dark`, `@theme inline`). Roles
+  the site doesn't show are derived or use shadcn's default, and are marked in comments.
+- `export --tokens-studio <path>`: tokens for the Tokens Studio Figma plugin (not verified in
+  Figma).
+- Style Dictionary 5 configuration example in `examples/style-dictionary/`.
+- `docs/integrations.md` and the skill reference `references/integrations.md`.
+- `tailwindcss` 4.3.5 as a dev dependency, used by tests to compile the exports.
+
+### Changed
+
+- `tokens.css` generation shares its declaration logic with the new exports
+  (`collectDeclarations`). The output is unchanged.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

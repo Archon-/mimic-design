@@ -8,7 +8,7 @@ guarded file writes) are described in [PLANNING.md](PLANNING.md#7-security-model
 
 | Version | Supported |
 | ------- | --------- |
-| 0.2.x   | ✅        |
+| 0.3.x   | ✅        |
 
 Security fixes go into the latest version on `main`.
 

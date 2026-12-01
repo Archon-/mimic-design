@@ -148,6 +148,33 @@ describe('mimic.mjs end to end', () => {
     expect(r.code).toBe(0);
   });
 
+  it('exports framework themes and never overwrites them without --force', async () => {
+    const dir = join(tmp, 'themes');
+    const args = [
+      'export',
+      '--out',
+      out,
+      '--tailwind',
+      join(dir, 'theme.css'),
+      '--shadcn',
+      join(dir, 'shadcn.css'),
+      '--tokens-studio',
+      join(dir, 'studio.json'),
+    ];
+    let r = await cli(args);
+    expect(r.code, r.stderr).toBe(0);
+    expect(await readFile(join(dir, 'theme.css'), 'utf8')).toMatch(/@theme \{/);
+    expect(await readFile(join(dir, 'shadcn.css'), 'utf8')).toMatch(/@theme inline \{/);
+    const studio = JSON.parse(await readFile(join(dir, 'studio.json'), 'utf8')) as Record<
+      string,
+      any
+    >;
+    expect(studio.color.semantic.primary.$value).toBe('{color.palette.blue-600}');
+    r = await cli(args);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/OUTPUT_EXISTS/);
+  });
+
   it('regenerates tokens.css from an edited tokens.json', async () => {
     const tokensPath = join(out, 'tokens.json');
     const tokens = JSON.parse(await readFile(tokensPath, 'utf8')) as Record<string, any>;

@@ -1,5 +1,5 @@
 () => {
-  /* // GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.2.0). // Mimic Design in-page collector. Returns design measurements as JSON; reads no text content, cookies, storage or form values. Run with Playwright MCP browser_evaluate or Chrome DevTools MCP evaluate_script, save the result to a file, then: node mimic.mjs ingest <file>.  */
+  /* // GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.3.0). // Mimic Design in-page collector. Returns design measurements as JSON; reads no text content, cookies, storage or form values. Run with Playwright MCP browser_evaluate or Chrome DevTools MCP evaluate_script, save the result to a file, then: node mimic.mjs ingest <file>.  */
   function collectPage(options) {
     const maxElements = options?.maxElements ?? 1500;
     const maxStyleRules = options?.maxStyleRules ?? 25e3;

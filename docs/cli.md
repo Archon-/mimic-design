@@ -147,12 +147,14 @@ unfinished interpretation blocks. Exits with 1 when it finds errors.
 ## export
 
 ```bash
-node mimic.mjs export [--out <dir>] [--design-md <path>] [--css <path>] [--tokens <path>] [--allow-draft] [--force]
+node mimic.mjs export [--out <dir>] [--design-md <path>] [--css <path>] [--tokens <path>] [--tailwind <path>] [--shadcn <path>] [--tokens-studio <path>] [--allow-draft] [--force]
 node mimic.mjs export --regenerate --force
 ```
 
 - Always regenerates `<out>/tokens.css` from `<out>/tokens.json`. Tokens marked `approved` are
   annotated, and tokens marked `rejected` are left out.
+- `--tailwind`, `--shadcn` and `--tokens-studio` write framework files (see
+  [integrations](integrations.md)). Like the other targets they never overwrite without `--force`.
 - `--design-md`, `--css`, `--tokens` copy artifacts into the project. Existing files are never
   overwritten without `--force`; DESIGN.md drafts are refused without `--allow-draft`.
 - `--regenerate` rebuilds every artifact from `raw/capture.json` (for example after upgrading
