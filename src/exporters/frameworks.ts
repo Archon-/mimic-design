@@ -174,8 +174,15 @@ function shadcnColors(
 
   add('background', background, 'measured');
   add('foreground', foreground, 'measured');
-  add('card', background, 'derived');
-  add('card-foreground', foreground, 'derived');
+  // Cards use the measured surface pair (card background + readable text on it) when there is one.
+  const surface = get('surface');
+  const surfaceForeground = get('surface-foreground');
+  add('card', surface ?? background, surface ? 'measured' : 'derived');
+  add(
+    'card-foreground',
+    surfaceForeground ?? foreground,
+    surfaceForeground ? 'measured' : 'derived',
+  );
   add('popover', background, 'derived');
   add('popover-foreground', foreground, 'derived');
   if (primary) add('primary', primary, 'measured');

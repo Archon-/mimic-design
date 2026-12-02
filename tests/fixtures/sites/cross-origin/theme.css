@@ -39,6 +39,12 @@ main {
   border-bottom: 1px solid var(--xo-border);
 }
 
+.site-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
 .site-header a {
   color: var(--xo-foreground);
   text-decoration: none;

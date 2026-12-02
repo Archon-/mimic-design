@@ -14,16 +14,22 @@ import { extractShapes } from '../extractors/shapes.ts';
 import { extractSpacing } from '../extractors/spacing.ts';
 import { extractTypography } from '../extractors/typography.ts';
 import { AnalysisSchema, type Analysis, type Inference } from '../schemas/analysis.ts';
-import type { Capture, RawCapture } from '../schemas/raw.ts';
+import type { Capture, RawCapture, StateRule } from '../schemas/raw.ts';
 import { contrastRatio, parseColor, toCss, toHex } from '../utils/color.ts';
 import { Counter, median } from '../utils/stats.ts';
 import { round } from '../utils/units.ts';
 import { SCHEMA_VERSION } from '../version.ts';
-import { inferSemanticColors } from './semantics.ts';
+import { brandFromText, findLogo } from './brand.ts';
+import { inferSemanticColors, voteInferences, type BrandColor } from './semantics.ts';
 
 export interface AnalyzeOptions {
   /** Viewport used for token extraction. Defaults to `desktop`, else the widest. */
   primaryViewport?: string;
+  /**
+   * Brand colour sampled from the logo area of a screenshot (`brandFromRaster`). When absent, a
+   * coloured text wordmark is used if there is one.
+   */
+  brand?: BrandColor | null;
 }
 
 export function choosePrimaryViewport(raw: RawCapture, preferred?: string): string {
@@ -171,15 +177,34 @@ export function buildAnalysis(raw: RawCapture, options: AnalyzeOptions = {}): An
   const components = extractComponents(groups, captures);
   const stateRules = captures.flatMap((c) => c.data.stateRules);
 
-  const inferences: Inference[] = inferSemanticColors({
-    elements,
+  const brand = options.brand ?? brandFromText(findLogo(raw, primary));
+  const lightInput = (only: (e: StyledElement) => boolean, rules: StateRule[]) => ({
+    elements: elements.filter(only),
     colors,
-    buttons: groups.get('button') ?? [],
-    links: groups.get('link') ?? [],
-    cards: groups.get('card') ?? [],
-    stateRules,
-    scheme: 'light',
+    buttons: (groups.get('button') ?? []).filter(only),
+    links: (groups.get('link') ?? []).filter(only),
+    cards: (groups.get('card') ?? []).filter(only),
+    stateRules: rules,
+    scheme: 'light' as const,
+    brand,
   });
+  // Several pages: infer roles per page and vote, so one page cannot decide alone.
+  const pageIds = [...new Set(elements.map((e) => e.page))];
+  const inferences: Inference[] =
+    pageIds.length > 1
+      ? voteInferences(
+          pageIds.map((page) =>
+            inferSemanticColors(
+              lightInput(
+                (e) => e.page === page,
+                captures
+                  .filter((c) => raw.pages[page]?.captures.includes(c))
+                  .flatMap((c) => c.data.stateRules),
+              ),
+            ),
+          ),
+        )
+      : inferSemanticColors(lightInput(() => true, stateRules));
 
   const partial = { colors: { palette: colors.palette } } as Pick<Analysis, 'colors'>;
   const lightValue = (token: string, list: Inference[] = inferences): string | null =>

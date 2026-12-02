@@ -248,7 +248,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
-Next up: better semantic inference and a tagged release. The full backlog is in
+Next up: a tagged release and Phase 5 distribution work. The full backlog is in
 [TASKS.md](TASKS.md).
 
 ## 📚 Documentation

@@ -60,7 +60,7 @@ describe('shadcn/ui theme', () => {
 
   it('labels roles that were not measured', () => {
     expect(css).toMatch(/--destructive: .*shadcn default, not measured/);
-    expect(css).toMatch(/--card: .*derived/);
+    expect(css).toMatch(/--popover: .*derived/);
     expect(css).not.toMatch(/--primary: .*derived/);
   });
 

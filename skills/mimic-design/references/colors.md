@@ -18,18 +18,23 @@ are descriptive, not the site's own token names; custom property names are liste
 
 ## Inferred roles
 
-| Role               | Heuristic                                                                                                                           | Typical confidence |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| background         | effective background of `<body>`                                                                                                    | 0.9                |
-| foreground         | most common text colour by characters                                                                                               | 0.5–0.95           |
-| muted-foreground   | secondary neutral text on the page background, ≥ 2:1 contrast                                                                       | 0.45               |
-| primary            | most frequent saturated button background → saturated link colour → most prominent saturated palette colour → filled neutral button | 0.2–0.85           |
-| primary-foreground | text colour on primary buttons                                                                                                      | 0.6                |
-| accent             | second saturated hue ≥ 30° away from primary                                                                                        | 0.3                |
-| surface            | most common card background different from the page                                                                                 | 0.5                |
-| border             | most frequent border colour                                                                                                         | 0.6                |
-| link               | most common link text colour                                                                                                        | 0.7                |
-| ring               | outline colour of `:focus-visible` rules                                                                                            | 0.5                |
+| Role               | Heuristic                                                                                                                                                                               | Typical confidence |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| background         | effective background of `<body>`                                                                                                                                                        | 0.9                |
+| foreground         | most common readable text colour on the page background (text/background pairs; all text when little sits on the page background)                                                       | 0.5–0.95           |
+| muted-foreground   | secondary neutral text on the page background, ≥ 2:1 contrast                                                                                                                           | 0.45               |
+| primary            | most frequent saturated button background → saturated link colour → logo colour → most prominent saturated palette colour → filled neutral button; +0.1 when it matches the logo colour | 0.2–0.95           |
+| primary-foreground | text colour on primary buttons                                                                                                                                                          | 0.6                |
+| accent             | second saturated hue ≥ 30° away from primary                                                                                                                                            | 0.3                |
+| surface            | most common card background different from the page                                                                                                                                     | 0.5                |
+| surface-foreground | most common readable (≥ 3:1) text colour on the surface                                                                                                                                 | 0.45               |
+| border             | most frequent border colour                                                                                                                                                             | 0.6                |
+| link               | most common link text colour                                                                                                                                                            | 0.7                |
+| ring               | outline colour of `:focus-visible` rules                                                                                                                                                | 0.5                |
+| brand              | dominant saturated colour inside the logo box of the screenshot (only the colour is kept), or a coloured text wordmark                                                                  | 0.4–0.45           |
+
+With several URLs, roles are inferred per page and voted: the rationale ends with "Chosen on k
+of n page(s)", and confidence drops when pages disagree.
 
 Verify against screenshots. Common traps:
 

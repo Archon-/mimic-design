@@ -20,8 +20,15 @@ All notable changes to this project are documented here. The format follows
   per-state values), referencing primitives where they match, and `--<kind>-<variant>-*` in
   tokens.css. Component variants in `analysis.json` gain `states`.
 
+- Better semantic inference: roles are inferred per page and voted when several URLs are
+  analysed; the foreground is chosen from text on the page background; new `surface-foreground`
+  and `brand` roles. `brand` is sampled from the logo area of the screenshot (only the colour is
+  kept) or taken from a coloured text wordmark, and raises `primary` confidence when they match.
+
 ### Changed
 
+- The shadcn/ui export uses the measured `surface` / `surface-foreground` pair for `--card` and
+  `--card-foreground` when there is one.
 - DESIGN.md labels component variants with the token-set names (`button.primary`) and lists
   states under the variant they apply to.
 

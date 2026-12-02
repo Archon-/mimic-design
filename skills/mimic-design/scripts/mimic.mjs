@@ -53,7 +53,7 @@ function isMimicError(error2) {
 
 // src/cli/commands.ts
 import { existsSync as existsSync4 } from "node:fs";
-import { readFile as readFile2, writeFile as writeFile3 } from "node:fs/promises";
+import { readFile as readFile3, writeFile as writeFile3 } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import { join as join5, resolve as resolve2 } from "node:path";
 
@@ -7553,8 +7553,14 @@ function shadcnColors(byPath, scheme, fallbackScheme) {
   const primaryForeground = get2("primary-foreground");
   add("background", background, "measured");
   add("foreground", foreground, "measured");
-  add("card", background, "derived");
-  add("card-foreground", foreground, "derived");
+  const surface = get2("surface");
+  const surfaceForeground = get2("surface-foreground");
+  add("card", surface ?? background, surface ? "measured" : "derived");
+  add(
+    "card-foreground",
+    surfaceForeground ?? foreground,
+    surfaceForeground ? "measured" : "derived"
+  );
   add("popover", background, "derived");
   add("popover-foreground", foreground, "derived");
   if (primary) add("primary", primary, "measured");
@@ -8807,7 +8813,7 @@ function pendingInterpretations(markdown) {
 }
 
 // src/pipeline.ts
-import { readdir as readdir2, stat, writeFile as writeFile2, mkdir as mkdir3 } from "node:fs/promises";
+import { readdir as readdir2, readFile, stat, writeFile as writeFile2, mkdir as mkdir3 } from "node:fs/promises";
 import { join as join3 } from "node:path";
 
 // src/utils/sanitize.ts
@@ -10423,6 +10429,298 @@ var AnalysisSchema = object({
 // src/analyzers/analyze.ts
 init_version();
 
+// src/utils/png.ts
+import { inflateSync } from "node:zlib";
+var SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+var MAX_PIXELS = 4e7;
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  return pb <= pc ? b : c;
+}
+function decodePng(file, label = "image") {
+  if (file.length < 33 || !file.subarray(0, 8).equals(SIGNATURE)) {
+    throw new MimicError("ARTIFACT_INVALID", `${label} is not a PNG file.`);
+  }
+  let width = 0;
+  let height = 0;
+  let colorType = -1;
+  let palette = null;
+  let paletteAlpha = null;
+  const idat = [];
+  let offset = 8;
+  while (offset + 12 <= file.length) {
+    const length = file.readUInt32BE(offset);
+    const type = file.toString("ascii", offset + 4, offset + 8);
+    const body = file.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = body.readUInt32BE(0);
+      height = body.readUInt32BE(4);
+      const depth = body[8];
+      colorType = body[9] ?? -1;
+      if (depth !== 8 || body[12] !== 0) {
+        throw new MimicError(
+          "ARTIFACT_INVALID",
+          `${label}: only non-interlaced 8-bit PNG files are supported.`,
+          "Re-save the screenshot as a standard PNG."
+        );
+      }
+    } else if (type === "PLTE") palette = Buffer.from(body);
+    else if (type === "tRNS") paletteAlpha = Buffer.from(body);
+    else if (type === "IDAT") idat.push(Buffer.from(body));
+    else if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  if (width === 0 || height === 0 || width * height > MAX_PIXELS) {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported image size.`);
+  }
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (channels === void 0) {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported PNG colour type.`);
+  }
+  const stride = width * channels;
+  const expected = (stride + 1) * height;
+  let raw;
+  try {
+    raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
+  } catch {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: corrupt or oversized image data.`);
+  }
+  if (raw.length !== expected) {
+    throw new MimicError("ARTIFACT_INVALID", `${label}: truncated image data.`);
+  }
+  const pixels = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)] ?? 0;
+    const src = y * (stride + 1) + 1;
+    const dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const cur = raw[src + x] ?? 0;
+      const left = x >= channels ? pixels[dst + x - channels] ?? 0 : 0;
+      const up = y > 0 ? pixels[dst - stride + x] ?? 0 : 0;
+      const upLeft = y > 0 && x >= channels ? pixels[dst - stride + x - channels] ?? 0 : 0;
+      let value;
+      switch (filter) {
+        case 0:
+          value = cur;
+          break;
+        case 1:
+          value = cur + left;
+          break;
+        case 2:
+          value = cur + up;
+          break;
+        case 3:
+          value = cur + (left + up >> 1);
+          break;
+        case 4:
+          value = cur + paeth(left, up, upLeft);
+          break;
+        default:
+          throw new MimicError("ARTIFACT_INVALID", `${label}: bad PNG filter ${filter}.`);
+      }
+      pixels[dst + x] = value & 255;
+    }
+  }
+  const data = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const p = i * channels;
+    const o = i * 4;
+    if (colorType === 6) data.set(pixels.subarray(p, p + 4), o);
+    else if (colorType === 2)
+      data.set([pixels[p] ?? 0, pixels[p + 1] ?? 0, pixels[p + 2] ?? 0, 255], o);
+    else if (colorType === 0) data.set([pixels[p] ?? 0, pixels[p] ?? 0, pixels[p] ?? 0, 255], o);
+    else if (colorType === 4)
+      data.set([pixels[p] ?? 0, pixels[p] ?? 0, pixels[p] ?? 0, pixels[p + 1] ?? 255], o);
+    else {
+      const index = (pixels[p] ?? 0) * 3;
+      if (!palette) throw new MimicError("ARTIFACT_INVALID", `${label}: palette missing.`);
+      data.set(
+        [
+          palette[index] ?? 0,
+          palette[index + 1] ?? 0,
+          palette[index + 2] ?? 0,
+          paletteAlpha?.[pixels[p] ?? 0] ?? 255
+        ],
+        o
+      );
+    }
+  }
+  return { width, height, data };
+}
+function resample(src, width, height) {
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.floor(y * src.height / height);
+    const y1 = Math.max(y0 + 1, Math.floor((y + 1) * src.height / height));
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.floor(x * src.width / width);
+      const x1 = Math.max(x0 + 1, Math.floor((x + 1) * src.width / width));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * src.width + xx) * 4;
+          const a = (src.data[i + 3] ?? 255) / 255;
+          r += (src.data[i] ?? 0) * a + 255 * (1 - a);
+          g += (src.data[i + 1] ?? 0) * a + 255 * (1 - a);
+          b += (src.data[i + 2] ?? 0) * a + 255 * (1 - a);
+          n++;
+        }
+      }
+      const o = (y * width + x) * 4;
+      out[o] = Math.round(r / n);
+      out[o + 1] = Math.round(g / n);
+      out[o + 2] = Math.round(b / n);
+      out[o + 3] = 255;
+    }
+  }
+  return { width, height, data: out };
+}
+function compareRasters(a, b, gridWidth = 160) {
+  const width = Math.min(gridWidth, a.width, b.width);
+  const ratio = Math.min(a.height / a.width, b.height / b.width);
+  const height = Math.max(1, Math.round(width * ratio));
+  const crop = (r) => {
+    const h = Math.max(1, Math.round(r.width * ratio));
+    return h >= r.height ? r : { width: r.width, height: h, data: r.data.subarray(0, r.width * h * 4) };
+  };
+  const ra = resample(crop(a), width, height);
+  const rb = resample(crop(b), width, height);
+  let total = 0;
+  let differing = 0;
+  const cells = width * height;
+  for (let i = 0; i < cells; i++) {
+    const o = i * 4;
+    const dr = (ra.data[o] ?? 0) - (rb.data[o] ?? 0);
+    const dg = (ra.data[o + 1] ?? 0) - (rb.data[o + 1] ?? 0);
+    const db = (ra.data[o + 2] ?? 0) - (rb.data[o + 2] ?? 0);
+    const y = dr * 0.29889531 + dg * 0.58662247 + db * 0.11448223;
+    const iq = dr * 0.59597799 - dg * 0.2741761 - db * 0.32180189;
+    const q = dr * 0.21147017 - dg * 0.52261711 + db * 0.31114694;
+    const delta = 0.5053 * y * y + 0.299 * iq * iq + 0.1957 * q * q;
+    const normalised = Math.min(1, delta / 35215);
+    total += normalised;
+    if (normalised > 0.01) differing++;
+  }
+  return {
+    score: Math.round((1 - total / cells) * 1e3) / 1e3,
+    differingShare: Math.round(differing / cells * 1e3) / 1e3,
+    resized: a.width !== b.width || a.height !== b.height,
+    grid: { width, height }
+  };
+}
+function dominantColors(img, limit = 12) {
+  const buckets = /* @__PURE__ */ new Map();
+  const step = Math.max(1, Math.floor(Math.sqrt(img.width * img.height / 2e5)));
+  let samples = 0;
+  for (let y = 0; y < img.height; y += step) {
+    for (let x = 0; x < img.width; x += step) {
+      const i = (y * img.width + x) * 4;
+      if ((img.data[i + 3] ?? 255) < 200) continue;
+      const r = img.data[i] ?? 0;
+      const g = img.data[i + 1] ?? 0;
+      const b = img.data[i + 2] ?? 0;
+      const key2 = r >> 4 << 8 | g >> 4 << 4 | b >> 4;
+      const bucket = buckets.get(key2) ?? { n: 0, exact: /* @__PURE__ */ new Map() };
+      bucket.n++;
+      const exact = r << 16 | g << 8 | b;
+      bucket.exact.set(exact, (bucket.exact.get(exact) ?? 0) + 1);
+      buckets.set(key2, bucket);
+      samples++;
+    }
+  }
+  return [...buckets.values()].sort((p, q) => q.n - p.n).slice(0, limit).map((bucket) => {
+    let best = 0;
+    let bestCount = -1;
+    for (const [value, count] of bucket.exact) {
+      if (count > bestCount) {
+        best = value;
+        bestCount = count;
+      }
+    }
+    return {
+      hex: `#${best.toString(16).padStart(6, "0")}`,
+      share: Math.round(bucket.n / Math.max(1, samples) * 1e3) / 1e3
+    };
+  });
+}
+
+// src/analyzers/brand.ts
+var IMAGE_TAGS = /* @__PURE__ */ new Set(["img", "svg", "picture"]);
+function inMasthead(e, byIndex) {
+  for (let p = e.el.p, hops = 0; p >= 0 && hops < 30; hops++) {
+    const parent = byIndex[p];
+    if (!parent) return false;
+    if (parent.el.k === "header" || parent.el.k === "nav") return true;
+    p = parent.el.p;
+  }
+  return false;
+}
+function findLogo(raw, viewport) {
+  const capture = raw.pages[0]?.captures.find(
+    (c2) => c2.viewport.name === viewport && c2.colorScheme === "light"
+  );
+  if (!capture) return null;
+  const elements = styledElements(capture, 0);
+  const vw = capture.viewport.width;
+  const images = elements.filter(
+    (e) => e.el.k === "media" && IMAGE_TAGS.has(e.el.t) && e.el.x < vw * 0.45 && e.el.y < 200 && e.el.w >= 16 && e.el.w <= 480 && e.el.h >= 12 && e.el.h <= 160 && (inMasthead(e, elements) || e.el.y < 120)
+  ).sort((a, b) => a.el.x + a.el.y - (b.el.x + b.el.y));
+  const image = images[0];
+  if (image) {
+    return {
+      kind: "image",
+      box: { x: image.el.x, y: image.el.y, w: image.el.w, h: image.el.h },
+      behind: image.el.bg
+    };
+  }
+  const wordmark = elements.find(
+    (e) => (e.el.k === "link" || e.el.k === "heading" || e.el.k === "text") && e.el.tl > 0 && e.el.tl <= 30 && e.el.x < vw * 0.3 && e.el.y < 120 && (px2(e, "font-size") ?? 0) >= 18 && inMasthead(e, elements)
+  );
+  const c = wordmark ? color(wordmark, "color") : null;
+  if (c && !isTransparent(c) && isChromatic(c)) {
+    return {
+      kind: "text",
+      color: `rgb(${[c.r, c.g, c.b].map((v) => Math.round(v * 255)).join(", ")})`
+    };
+  }
+  return null;
+}
+function brandFromText(logo) {
+  if (logo?.kind !== "text") return null;
+  const c = parseColor(logo.color);
+  return c ? { color: c, source: "logo-text" } : null;
+}
+function brandFromRaster(raster, logo) {
+  const x0 = Math.max(0, Math.floor(logo.box.x));
+  const y0 = Math.max(0, Math.floor(logo.box.y));
+  const x1 = Math.min(raster.width, Math.ceil(logo.box.x + logo.box.w));
+  const y1 = Math.min(raster.height, Math.ceil(logo.box.y + logo.box.h));
+  if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+  const width = x1 - x0;
+  const height = y1 - y0;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const start = ((y0 + y) * raster.width + x0) * 4;
+    data.set(raster.data.subarray(start, start + width * 4), y * width * 4);
+  }
+  const behind = parseColor(logo.behind);
+  for (const q of dominantColors({ width, height, data }, 8)) {
+    if (q.share < 0.05) continue;
+    const c = parseColor(q.hex);
+    if (!c || !isChromatic(c)) continue;
+    if (behind && deltaE(c, behind) < 0.05) continue;
+    return { color: c, source: "logo-image" };
+  }
+  return null;
+}
+
 // src/analyzers/semantics.ts
 function vote(c) {
   return { hex: toHex(c), alpha: round(c.a, 2), rgba: c };
@@ -10430,6 +10728,7 @@ function vote(c) {
 function key(v) {
   return `${v.hex}/${v.alpha}`;
 }
+var BRAND_MATCH = 0.06;
 function inferSemanticColors(input) {
   const { elements, colors: colors2, scheme } = input;
   const prefix = scheme === "dark" ? "color.dark" : "color.semantic";
@@ -10451,10 +10750,20 @@ function inferSemanticColors(input) {
       ...scheme === "dark" ? { scheme } : {}
     });
   };
+  const brand = input.brand ?? null;
+  if (brand) {
+    push(
+      "brand",
+      brand.color,
+      brand.source === "logo-image" ? 0.45 : 0.4,
+      brand.source === "logo-image" ? "Dominant saturated colour inside the logo area of the screenshot (only the colour is kept)." : "Computed colour of the text wordmark in the logo area."
+    );
+  }
   const body = elements.find((e) => e.el.t === "body") ?? elements[0];
   const background = body ? parseColor(body.el.bg) : null;
   if (background) push("background", background, 0.9, "Effective background colour of <body>.");
   const textColors = new Counter();
+  const textOnPage = new Counter();
   const textRgba = /* @__PURE__ */ new Map();
   for (const e of elements) {
     if (e.el.tl === 0) continue;
@@ -10463,17 +10772,26 @@ function inferSemanticColors(input) {
     const v = vote(c);
     textColors.add(key(v), e.el.tl);
     textRgba.set(key(v), c);
+    const behind = parseColor(e.el.bg);
+    if (background && behind && !e.el.bi && deltaE(behind, background) <= 0.02) {
+      textOnPage.add(key(v), e.el.tl);
+    }
   }
-  const textRanked = textColors.sorted();
-  const fgEntry = textRanked[0];
+  const readable = (k) => {
+    const c = textRgba.get(k);
+    return !background || c !== void 0 && contrastRatio(c, background) >= 3;
+  };
+  const usePairs = textOnPage.totalWeight >= textColors.totalWeight * 0.3;
+  const counter = usePairs ? textOnPage : textColors;
+  const fgEntry = counter.sorted().find((t) => readable(t.key)) ?? counter.sorted()[0];
   const foreground = fgEntry ? textRgba.get(fgEntry.key) : void 0;
   if (fgEntry && foreground) {
-    const s = share(fgEntry.weight, textColors.totalWeight);
+    const s = share(fgEntry.weight, counter.totalWeight);
     push(
       "foreground",
       foreground,
       0.5 + s * 0.45,
-      `Most common text colour (${Math.round(s * 100)}% of characters).`
+      usePairs ? `Most common text colour on the page background (${Math.round(s * 100)}% of those characters).` : `Most common text colour (${Math.round(s * 100)}% of characters).`
     );
   }
   if (foreground && background) {
@@ -10534,11 +10852,12 @@ function inferSemanticColors(input) {
     primary = buttonRgba.get(topChromaticButton.key);
     const s = share(topChromaticButton.count, buttonBgs.totalCount);
     if (primary) {
+      const matchesBrand = brand !== null && deltaE(primary, brand.color) <= BRAND_MATCH;
       push(
         "primary",
         primary,
-        0.5 + 0.35 * s,
-        `Most frequent saturated button background (${topChromaticButton.count} of ${buttonBgs.totalCount} filled buttons).`
+        0.5 + 0.35 * s + (matchesBrand ? 0.1 : 0),
+        `Most frequent saturated button background (${topChromaticButton.count} of ${buttonBgs.totalCount} filled buttons).${matchesBrand ? " Matches the logo colour." : ""}`
       );
     }
   } else if (chromaticLink) {
@@ -10553,7 +10872,15 @@ function inferSemanticColors(input) {
   } else {
     const chromaticPalette = colors2.palette.find((p) => p.chromatic && p.alpha === 1);
     const neutralButton = buttonBgs.sorted("count")[0];
-    if (chromaticPalette) {
+    if (brand && isChromatic(brand.color)) {
+      primary = brand.color;
+      push(
+        "primary",
+        primary,
+        0.4,
+        "No saturated buttons or links found; saturated colour of the logo area."
+      );
+    } else if (chromaticPalette) {
       primary = parseColor(chromaticPalette.hex) ?? void 0;
       if (primary)
         push("primary", primary, 0.35, "Most prominent saturated colour in the palette.");
@@ -10607,6 +10934,28 @@ function inferSemanticColors(input) {
   const topSurface = surfaces.sorted("count")[0];
   const sc = topSurface ? surfaceRgba.get(topSurface.key) : void 0;
   if (topSurface && sc) push("surface", sc, 0.5, "Most common background of card-like containers.");
+  if (sc) {
+    const onSurface = new Counter();
+    for (const e of elements) {
+      if (e.el.tl === 0 || e.el.bi) continue;
+      const behind = parseColor(e.el.bg);
+      const c2 = color(e, "color");
+      if (!behind || !c2 || isTransparent(c2) || deltaE(behind, sc) > 0.02) continue;
+      if (contrastRatio(c2, sc) < 3) continue;
+      onSurface.add(key(vote(c2)), e.el.tl);
+      textRgba.set(key(vote(c2)), c2);
+    }
+    const top = onSurface.sorted()[0];
+    const c = top ? textRgba.get(top.key) : void 0;
+    if (top && c) {
+      push(
+        "surface-foreground",
+        c,
+        0.45,
+        "Most common readable text colour on the surface colour."
+      );
+    }
+  }
   const borders = new Counter();
   const borderRgba = /* @__PURE__ */ new Map();
   for (const e of elements) {
@@ -10633,6 +10982,44 @@ function inferSemanticColors(input) {
       push("ring", fc, 0.5, `Outline colour of :${state} rules.`);
       break;
     }
+  }
+  return out;
+}
+function voteInferences(perPage) {
+  const order = [];
+  const byToken = /* @__PURE__ */ new Map();
+  for (const list of perPage) {
+    for (const inf of list) {
+      const votes = byToken.get(inf.token);
+      if (votes) votes.push(inf);
+      else {
+        order.push(inf.token);
+        byToken.set(inf.token, [inf]);
+      }
+    }
+  }
+  const out = [];
+  for (const token of order) {
+    const votes = byToken.get(token) ?? [];
+    const tally = /* @__PURE__ */ new Map();
+    for (const v of votes) {
+      const t = tally.get(v.value) ?? { weight: 0, list: [] };
+      t.weight += v.confidence;
+      t.list.push(v);
+      tally.set(v.value, t);
+    }
+    let winner;
+    for (const t of tally.values()) if (!winner || t.weight > winner.weight) winner = t;
+    const first = winner?.list[0];
+    if (!winner || !first) continue;
+    const agree = winner.list.length;
+    const mean2 = winner.list.reduce((sum, v) => sum + v.confidence, 0) / agree;
+    const confidence = mean2 * (0.7 + 0.3 * agree / votes.length) + (agree === votes.length ? 0.05 : 0);
+    out.push({
+      ...first,
+      confidence: round(Math.max(0, Math.min(1, confidence)), 2),
+      rationale: `${first.rationale} Chosen on ${agree} of ${votes.length} page(s) with a candidate.`
+    });
   }
   return out;
 }
@@ -10757,15 +11144,28 @@ function buildAnalysis(raw, options = {}) {
   const viewportSummaries = (firstPage?.captures ?? []).filter((c) => c.colorScheme === "light").map(summarizeViewport);
   const components2 = extractComponents(groups, captures);
   const stateRules = captures.flatMap((c) => c.data.stateRules);
-  const inferences = inferSemanticColors({
-    elements,
+  const brand = options.brand ?? brandFromText(findLogo(raw, primary));
+  const lightInput = (only, rules) => ({
+    elements: elements.filter(only),
     colors: colors2,
-    buttons: groups.get("button") ?? [],
-    links: groups.get("link") ?? [],
-    cards: groups.get("card") ?? [],
-    stateRules,
-    scheme: "light"
+    buttons: (groups.get("button") ?? []).filter(only),
+    links: (groups.get("link") ?? []).filter(only),
+    cards: (groups.get("card") ?? []).filter(only),
+    stateRules: rules,
+    scheme: "light",
+    brand
   });
+  const pageIds = [...new Set(elements.map((e) => e.page))];
+  const inferences = pageIds.length > 1 ? voteInferences(
+    pageIds.map(
+      (page) => inferSemanticColors(
+        lightInput(
+          (e) => e.page === page,
+          captures.filter((c) => raw.pages[page]?.captures.includes(c)).flatMap((c) => c.data.stateRules)
+        )
+      )
+    )
+  ) : inferSemanticColors(lightInput(() => true, stateRules));
   const partial2 = { colors: { palette: colors2.palette } };
   const lightValue = (token, list = inferences) => resolveHex(list.find((i) => i.token === token)?.value, partial2);
   const schemes = [
@@ -13397,15 +13797,30 @@ var GITIGNORE = `# Created by Mimic Design. Raw captures and screenshots of thir
 raw/
 screenshots/
 `;
+async function logoBrand(outDir, raw, viewport, screenshots) {
+  const logo = findLogo(raw, viewport);
+  if (logo?.kind !== "image") return void 0;
+  const shot = screenshots.find(
+    (s) => s.page === 0 && s.viewport === viewport && s.colorScheme === "light"
+  );
+  if (!shot) return void 0;
+  try {
+    const raster = decodePng(await readFile(join3(outDir, shot.path)), shot.path);
+    return brandFromRaster(raster, logo) ?? void 0;
+  } catch {
+    return void 0;
+  }
+}
 async function writeArtifacts(input) {
   const { outDir, raw } = input;
   const createdAt = raw.createdAt;
   await mkdir3(join3(outDir, "raw"), { recursive: true });
   await writeFile2(join3(outDir, "raw", "capture.json"), JSON.stringify(raw));
-  const analysis = buildAnalysis(
-    raw,
-    input.primaryViewport ? { primaryViewport: input.primaryViewport } : {}
-  );
+  const primaryViewport = choosePrimaryViewport(raw, input.primaryViewport);
+  const analysis = buildAnalysis(raw, {
+    primaryViewport,
+    brand: await logoBrand(outDir, raw, primaryViewport, input.screenshots)
+  });
   const tokens = buildTokens(analysis, createdAt);
   const css = buildCss(tokens, `Reference: ${analysis.reference.urls.join(", ")}.`);
   const colorSchemes = [...new Set(raw.pages.flatMap((p) => p.captures.map((c) => c.colorScheme)))];
@@ -13515,10 +13930,10 @@ async function discoverScreenshots(outDir) {
 
 // src/validate.ts
 import { existsSync as existsSync3 } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile as readFile2 } from "node:fs/promises";
 import { join as join4 } from "node:path";
 async function readJson(path) {
-  return JSON.parse(await readFile(path, "utf8"));
+  return JSON.parse(await readFile2(path, "utf8"));
 }
 function checkDesignMd(markdown, report, label = "DESIGN.md") {
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(markdown);
@@ -13594,11 +14009,11 @@ async function validateArtifacts(dir) {
     if (issues.length > 20) report.errors.push(`tokens.json: ${issues.length - 20} more issue(s).`);
   });
   await check("tokens.css", async (path) => {
-    const css = await readFile(path, "utf8");
+    const css = await readFile2(path, "utf8");
     if (!/:root\s*\{/.test(css)) throw new Error("no :root block");
   });
   await check("DESIGN.md", async (path) => {
-    checkDesignMd(await readFile(path, "utf8"), report);
+    checkDesignMd(await readFile2(path, "utf8"), report);
   });
   return report;
 }
@@ -13766,7 +14181,7 @@ async function ingestCommand(argv, print) {
   const pages = /* @__PURE__ */ new Map();
   const warnings = [];
   for (const file of positionals) {
-    const text = await readFile2(resolve2(file), "utf8");
+    const text = await readFile3(resolve2(file), "utf8");
     const result2 = CollectorResultSchema.safeParse(parseCollectorFile(text));
     if (!result2.success) {
       const i = result2.error.issues[0];
@@ -13869,9 +14284,9 @@ async function exportCommand(argv, print) {
         "Pass --force to confirm."
       );
     }
-    const raw = RawCaptureSchema.parse(JSON.parse(await readFile2(rawPath, "utf8")));
+    const raw = RawCaptureSchema.parse(JSON.parse(await readFile3(rawPath, "utf8")));
     const manifest = ManifestSchema.parse(
-      JSON.parse(await readFile2(join5(outDir, "manifest.json"), "utf8"))
+      JSON.parse(await readFile3(join5(outDir, "manifest.json"), "utf8"))
     );
     await writeArtifacts({
       outDir,
@@ -13882,7 +14297,7 @@ async function exportCommand(argv, print) {
     });
     lines.push(`Regenerated all artifacts in ${outDir} from raw/capture.json.`);
   }
-  const tree = JSON.parse(await readFile2(tokensPath, "utf8"));
+  const tree = JSON.parse(await readFile3(tokensPath, "utf8"));
   const issues = validateTokens(tree);
   if (issues.length > 0) {
     throw new MimicError(
@@ -13903,7 +14318,7 @@ async function exportCommand(argv, print) {
   );
   if (values["design-md"]) {
     const source = join5(outDir, "DESIGN.md");
-    const md = await readFile2(source, "utf8");
+    const md = await readFile3(source, "utf8");
     const pending = pendingInterpretations(md);
     if (pending.length > 0 && !values["allow-draft"]) {
       throw new MimicError(
@@ -13978,7 +14393,7 @@ async function inspectCommand(argv, print) {
   const path = join5(outDir, "analysis.json");
   if (!existsSync4(path))
     throw new MimicError("ARTIFACT_MISSING", `${path} not found.`, "Run `analyze` first.");
-  const analysis = JSON.parse(await readFile2(path, "utf8"));
+  const analysis = JSON.parse(await readFile3(path, "utf8"));
   const section = positionals[0];
   if (values.list || !section) {
     const sizes = Object.entries(analysis).map(
@@ -13994,7 +14409,7 @@ Also: manifest, tokens. Usage: inspect <section>[.<key>]`
   const [head = "", ...rest] = section.split(".");
   let value;
   if (head === "manifest" || head === "tokens") {
-    value = JSON.parse(await readFile2(join5(outDir, `${head}.json`), "utf8"));
+    value = JSON.parse(await readFile3(join5(outDir, `${head}.json`), "utf8"));
   } else {
     value = analysis[head];
   }
@@ -14220,12 +14635,12 @@ function helpCommand(argv, print) {
 
 // src/cli/operations.ts
 import { existsSync as existsSync7 } from "node:fs";
-import { copyFile as copyFile2, mkdir as mkdir5, readFile as readFile5, writeFile as writeFile5 } from "node:fs/promises";
+import { copyFile as copyFile2, mkdir as mkdir5, readFile as readFile6, writeFile as writeFile5 } from "node:fs/promises";
 import { basename, dirname as dirname3, join as join9, resolve as resolve5 } from "node:path";
 
 // src/operations/system.ts
 import { existsSync as existsSync5, statSync as statSync2 } from "node:fs";
-import { readFile as readFile3 } from "node:fs/promises";
+import { readFile as readFile4 } from "node:fs/promises";
 import { join as join6, resolve as resolve3 } from "node:path";
 var FULL_RADIUS = 9999;
 function unique(values) {
@@ -14400,7 +14815,7 @@ function systemFromDesignMd(markdown, source) {
 }
 async function readJson2(path) {
   try {
-    return JSON.parse(await readFile3(path, "utf8"));
+    return JSON.parse(await readFile4(path, "utf8"));
   } catch (error2) {
     throw new MimicError(
       "ARTIFACT_INVALID",
@@ -14439,12 +14854,12 @@ async function loadSystem(input) {
     const tokens = join6(path, "tokens.json");
     if (existsSync5(tokens)) return systemFromTokens(await readJson2(tokens), input);
     const design = join6(path, "DESIGN.md");
-    if (existsSync5(design)) return systemFromDesignMd(await readFile3(design, "utf8"), input);
+    if (existsSync5(design)) return systemFromDesignMd(await readFile4(design, "utf8"), input);
     const { analysis } = await loadAnalysis(path);
     return systemFromAnalysis(analysis, input);
   }
   if (path.toLowerCase().endsWith(".md"))
-    return systemFromDesignMd(await readFile3(path, "utf8"), input);
+    return systemFromDesignMd(await readFile4(path, "utf8"), input);
   const json = await readJson2(path);
   if (typeof json === "object" && json !== null && "schemaVersion" in json) {
     const { analysis } = await loadAnalysis(path);
@@ -14786,232 +15201,8 @@ function formatProvenance(provenance) {
 
 // src/operations/compare.ts
 import { existsSync as existsSync6 } from "node:fs";
-import { readFile as readFile4 } from "node:fs/promises";
+import { readFile as readFile5 } from "node:fs/promises";
 import { join as join7, resolve as resolve4, sep as sep2 } from "node:path";
-
-// src/utils/png.ts
-import { inflateSync } from "node:zlib";
-var SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-var MAX_PIXELS = 4e7;
-function paeth(a, b, c) {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  return pb <= pc ? b : c;
-}
-function decodePng(file, label = "image") {
-  if (file.length < 33 || !file.subarray(0, 8).equals(SIGNATURE)) {
-    throw new MimicError("ARTIFACT_INVALID", `${label} is not a PNG file.`);
-  }
-  let width = 0;
-  let height = 0;
-  let colorType = -1;
-  let palette = null;
-  let paletteAlpha = null;
-  const idat = [];
-  let offset = 8;
-  while (offset + 12 <= file.length) {
-    const length = file.readUInt32BE(offset);
-    const type = file.toString("ascii", offset + 4, offset + 8);
-    const body = file.subarray(offset + 8, offset + 8 + length);
-    if (type === "IHDR") {
-      width = body.readUInt32BE(0);
-      height = body.readUInt32BE(4);
-      const depth = body[8];
-      colorType = body[9] ?? -1;
-      if (depth !== 8 || body[12] !== 0) {
-        throw new MimicError(
-          "ARTIFACT_INVALID",
-          `${label}: only non-interlaced 8-bit PNG files are supported.`,
-          "Re-save the screenshot as a standard PNG."
-        );
-      }
-    } else if (type === "PLTE") palette = Buffer.from(body);
-    else if (type === "tRNS") paletteAlpha = Buffer.from(body);
-    else if (type === "IDAT") idat.push(Buffer.from(body));
-    else if (type === "IEND") break;
-    offset += 12 + length;
-  }
-  if (width === 0 || height === 0 || width * height > MAX_PIXELS) {
-    throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported image size.`);
-  }
-  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
-  if (channels === void 0) {
-    throw new MimicError("ARTIFACT_INVALID", `${label}: unsupported PNG colour type.`);
-  }
-  const stride = width * channels;
-  const expected = (stride + 1) * height;
-  let raw;
-  try {
-    raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
-  } catch {
-    throw new MimicError("ARTIFACT_INVALID", `${label}: corrupt or oversized image data.`);
-  }
-  if (raw.length !== expected) {
-    throw new MimicError("ARTIFACT_INVALID", `${label}: truncated image data.`);
-  }
-  const pixels = new Uint8Array(stride * height);
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)] ?? 0;
-    const src = y * (stride + 1) + 1;
-    const dst = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const cur = raw[src + x] ?? 0;
-      const left = x >= channels ? pixels[dst + x - channels] ?? 0 : 0;
-      const up = y > 0 ? pixels[dst - stride + x] ?? 0 : 0;
-      const upLeft = y > 0 && x >= channels ? pixels[dst - stride + x - channels] ?? 0 : 0;
-      let value;
-      switch (filter) {
-        case 0:
-          value = cur;
-          break;
-        case 1:
-          value = cur + left;
-          break;
-        case 2:
-          value = cur + up;
-          break;
-        case 3:
-          value = cur + (left + up >> 1);
-          break;
-        case 4:
-          value = cur + paeth(left, up, upLeft);
-          break;
-        default:
-          throw new MimicError("ARTIFACT_INVALID", `${label}: bad PNG filter ${filter}.`);
-      }
-      pixels[dst + x] = value & 255;
-    }
-  }
-  const data = new Uint8Array(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    const p = i * channels;
-    const o = i * 4;
-    if (colorType === 6) data.set(pixels.subarray(p, p + 4), o);
-    else if (colorType === 2)
-      data.set([pixels[p] ?? 0, pixels[p + 1] ?? 0, pixels[p + 2] ?? 0, 255], o);
-    else if (colorType === 0) data.set([pixels[p] ?? 0, pixels[p] ?? 0, pixels[p] ?? 0, 255], o);
-    else if (colorType === 4)
-      data.set([pixels[p] ?? 0, pixels[p] ?? 0, pixels[p] ?? 0, pixels[p + 1] ?? 255], o);
-    else {
-      const index = (pixels[p] ?? 0) * 3;
-      if (!palette) throw new MimicError("ARTIFACT_INVALID", `${label}: palette missing.`);
-      data.set(
-        [
-          palette[index] ?? 0,
-          palette[index + 1] ?? 0,
-          palette[index + 2] ?? 0,
-          paletteAlpha?.[pixels[p] ?? 0] ?? 255
-        ],
-        o
-      );
-    }
-  }
-  return { width, height, data };
-}
-function resample(src, width, height) {
-  const out = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    const y0 = Math.floor(y * src.height / height);
-    const y1 = Math.max(y0 + 1, Math.floor((y + 1) * src.height / height));
-    for (let x = 0; x < width; x++) {
-      const x0 = Math.floor(x * src.width / width);
-      const x1 = Math.max(x0 + 1, Math.floor((x + 1) * src.width / width));
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let n = 0;
-      for (let yy = y0; yy < y1; yy++) {
-        for (let xx = x0; xx < x1; xx++) {
-          const i = (yy * src.width + xx) * 4;
-          const a = (src.data[i + 3] ?? 255) / 255;
-          r += (src.data[i] ?? 0) * a + 255 * (1 - a);
-          g += (src.data[i + 1] ?? 0) * a + 255 * (1 - a);
-          b += (src.data[i + 2] ?? 0) * a + 255 * (1 - a);
-          n++;
-        }
-      }
-      const o = (y * width + x) * 4;
-      out[o] = Math.round(r / n);
-      out[o + 1] = Math.round(g / n);
-      out[o + 2] = Math.round(b / n);
-      out[o + 3] = 255;
-    }
-  }
-  return { width, height, data: out };
-}
-function compareRasters(a, b, gridWidth = 160) {
-  const width = Math.min(gridWidth, a.width, b.width);
-  const ratio = Math.min(a.height / a.width, b.height / b.width);
-  const height = Math.max(1, Math.round(width * ratio));
-  const crop = (r) => {
-    const h = Math.max(1, Math.round(r.width * ratio));
-    return h >= r.height ? r : { width: r.width, height: h, data: r.data.subarray(0, r.width * h * 4) };
-  };
-  const ra = resample(crop(a), width, height);
-  const rb = resample(crop(b), width, height);
-  let total = 0;
-  let differing = 0;
-  const cells = width * height;
-  for (let i = 0; i < cells; i++) {
-    const o = i * 4;
-    const dr = (ra.data[o] ?? 0) - (rb.data[o] ?? 0);
-    const dg = (ra.data[o + 1] ?? 0) - (rb.data[o + 1] ?? 0);
-    const db = (ra.data[o + 2] ?? 0) - (rb.data[o + 2] ?? 0);
-    const y = dr * 0.29889531 + dg * 0.58662247 + db * 0.11448223;
-    const iq = dr * 0.59597799 - dg * 0.2741761 - db * 0.32180189;
-    const q = dr * 0.21147017 - dg * 0.52261711 + db * 0.31114694;
-    const delta = 0.5053 * y * y + 0.299 * iq * iq + 0.1957 * q * q;
-    const normalised = Math.min(1, delta / 35215);
-    total += normalised;
-    if (normalised > 0.01) differing++;
-  }
-  return {
-    score: Math.round((1 - total / cells) * 1e3) / 1e3,
-    differingShare: Math.round(differing / cells * 1e3) / 1e3,
-    resized: a.width !== b.width || a.height !== b.height,
-    grid: { width, height }
-  };
-}
-function dominantColors(img, limit = 12) {
-  const buckets = /* @__PURE__ */ new Map();
-  const step = Math.max(1, Math.floor(Math.sqrt(img.width * img.height / 2e5)));
-  let samples = 0;
-  for (let y = 0; y < img.height; y += step) {
-    for (let x = 0; x < img.width; x += step) {
-      const i = (y * img.width + x) * 4;
-      if ((img.data[i + 3] ?? 255) < 200) continue;
-      const r = img.data[i] ?? 0;
-      const g = img.data[i + 1] ?? 0;
-      const b = img.data[i + 2] ?? 0;
-      const key2 = r >> 4 << 8 | g >> 4 << 4 | b >> 4;
-      const bucket = buckets.get(key2) ?? { n: 0, exact: /* @__PURE__ */ new Map() };
-      bucket.n++;
-      const exact = r << 16 | g << 8 | b;
-      bucket.exact.set(exact, (bucket.exact.get(exact) ?? 0) + 1);
-      buckets.set(key2, bucket);
-      samples++;
-    }
-  }
-  return [...buckets.values()].sort((p, q) => q.n - p.n).slice(0, limit).map((bucket) => {
-    let best = 0;
-    let bestCount = -1;
-    for (const [value, count] of bucket.exact) {
-      if (count > bestCount) {
-        best = value;
-        bestCount = count;
-      }
-    }
-    return {
-      hex: `#${best.toString(16).padStart(6, "0")}`,
-      share: Math.round(bucket.n / Math.max(1, samples) * 1e3) / 1e3
-    };
-  });
-}
-
-// src/operations/compare.ts
 var round3 = (n, digits = 3) => {
   const f = 10 ** digits;
   return Math.round(n * f) / f;
@@ -15310,7 +15501,7 @@ async function compareScreenshots(referenceDir, implementationDir) {
   const load = async (dir) => {
     const file = join7(dir, "manifest.json");
     if (!existsSync6(file)) return [];
-    const parsed = ManifestSchema.safeParse(JSON.parse(await readFile4(file, "utf8")));
+    const parsed = ManifestSchema.safeParse(JSON.parse(await readFile5(file, "utf8")));
     return parsed.success ? parsed.data.screenshots.filter((s) => s.page === 0) : [];
   };
   const [a, b] = await Promise.all([load(referenceDir), load(implementationDir)]);
@@ -15322,8 +15513,8 @@ async function compareScreenshots(referenceDir, implementationDir) {
     const fileB = inside(implementationDir, other.path);
     if (!fileA || !fileB || !existsSync6(fileA) || !existsSync6(fileB)) continue;
     const sim = compareRasters(
-      decodePng(await readFile4(fileA), shot.path),
-      decodePng(await readFile4(fileB), other.path)
+      decodePng(await readFile5(fileA), shot.path),
+      decodePng(await readFile5(fileB), other.path)
     );
     results.push({
       viewport: shot.viewport,
@@ -15712,7 +15903,7 @@ async function blendCommand(argv, print) {
     throw new MimicError("ARTIFACT_MISSING", `${positionals[0] ?? ""} does not exist.`);
   let json;
   try {
-    json = JSON.parse(await readFile5(selectionPath, "utf8"));
+    json = JSON.parse(await readFile6(selectionPath, "utf8"));
   } catch {
     throw new MimicError("ARTIFACT_INVALID", "The selection file is not valid JSON.");
   }
@@ -15763,7 +15954,7 @@ ${formatProvenance(provenance)}`;
     `${JSON.stringify({ name, createdAt: manifest.createdAt, provenance }, null, 2)}
 `
   );
-  const designMd = await readFile5(join9(outDir, "DESIGN.md"), "utf8");
+  const designMd = await readFile6(join9(outDir, "DESIGN.md"), "utf8");
   print(
     values.json ? JSON.stringify({ outDir, provenance, manifest }, null, 2) : buildSummary(analysis, manifest, outDir, designMd)
   );
@@ -15789,7 +15980,7 @@ async function screenshotsCommand(argv, print) {
     positionals.map(async (file) => {
       const path = resolve5(file);
       if (!existsSync7(path)) throw new MimicError("ARTIFACT_MISSING", `${file} does not exist.`);
-      const buffer = await readFile5(path);
+      const buffer = await readFile6(path);
       return { name: basename(file), path, raster: decodePng(buffer, basename(file)) };
     })
   );
@@ -15826,7 +16017,7 @@ async function screenshotsCommand(argv, print) {
       markEstimated(tree);
     }
   });
-  const designMd = await readFile5(join9(outDir, "DESIGN.md"), "utf8");
+  const designMd = await readFile6(join9(outDir, "DESIGN.md"), "utf8");
   print(
     values.json ? JSON.stringify({ outDir, manifest }, null, 2) : buildSummary(analysis, manifest, outDir, designMd)
   );

@@ -1,10 +1,11 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildAnalysis } from '../../src/analyzers/analyze.ts';
 import { acquire, type AcquireResult } from '../../src/browser/acquire.ts';
 import { DEFAULT_LIMITS, VIEWPORT_PRESETS } from '../../src/config.ts';
+import { runAnalysis } from '../../src/pipeline.ts';
 import { startFixtureServer, type FixtureServer } from '../helpers/server.ts';
 
 let server: FixtureServer;
@@ -131,5 +132,29 @@ describe('--probe-states', () => {
         c.data.stateRules.every((r) => r.source !== 'probed'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('brand colour from the logo area', () => {
+  it('samples the logo colour from the screenshot and keeps nothing else of the logo', async () => {
+    const outDir = join(tmp, 'brand');
+    const { analysis } = await runAnalysis({
+      urls: [server.url('/cross-origin/')],
+      outDir,
+      viewports: [VIEWPORT_PRESETS.desktop!],
+      screenshotMode: 'viewport',
+      darkMode: 'never',
+      limits: DEFAULT_LIMITS,
+      allowPrivate: false,
+      force: false,
+    });
+    const brand = analysis.inferences.find((i) => i.token === 'color.semantic.brand');
+    expect(brand?.rationale).toMatch(/logo area of the screenshot/);
+    const hex = /^\{color\.palette\.([^}]+)\}$/.exec(brand?.value ?? '')?.[1];
+    expect(hex ? analysis.colors.palette.find((p) => p.name === hex)?.hex : brand?.value).toBe(
+      '#7c3aed',
+    );
+    const written = await readFile(join(outDir, 'analysis.json'), 'utf8');
+    expect(written).not.toMatch(/aria-label|Logo/);
   });
 });

@@ -42,7 +42,18 @@ export interface SemanticInput {
   cards: StyledElement[];
   stateRules: StateRule[];
   scheme: 'light' | 'dark';
+  /** Colour measured in the logo area (see `brand.ts`), if any. */
+  brand?: BrandColor | null;
 }
+
+export interface BrandColor {
+  color: Rgba;
+  /** `logo-image`: pixels sampled from the screenshot; `logo-text`: computed colour of a wordmark. */
+  source: 'logo-image' | 'logo-text';
+}
+
+/** Colours this close (ΔE OK) count as the same brand colour. */
+const BRAND_MATCH = 0.06;
 
 export function inferSemanticColors(input: SemanticInput): Inference[] {
   const { elements, colors, scheme } = input;
@@ -70,13 +81,28 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
     });
   };
 
+  const brand = input.brand ?? null;
+  if (brand) {
+    push(
+      'brand',
+      brand.color,
+      brand.source === 'logo-image' ? 0.45 : 0.4,
+      brand.source === 'logo-image'
+        ? 'Dominant saturated colour inside the logo area of the screenshot (only the colour is kept).'
+        : 'Computed colour of the text wordmark in the logo area.',
+    );
+  }
+
   // Background: the effective background of <body> (or the first element).
   const body = elements.find((e) => e.el.t === 'body') ?? elements[0];
   const background = body ? parseColor(body.el.bg) : null;
   if (background) push('background', background, 0.9, 'Effective background colour of <body>.');
 
-  // Foreground: dominant text colour by characters.
+  // Foreground: dominant text colour by characters, judged as text/background pairs. Text that
+  // sits on the page background decides when there is enough of it, so a large dark hero with
+  // white text cannot make white the foreground of a light page.
   const textColors = new Counter<string>();
+  const textOnPage = new Counter<string>();
   const textRgba = new Map<string, Rgba>();
   for (const e of elements) {
     if (e.el.tl === 0) continue;
@@ -85,17 +111,28 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
     const v = vote(c);
     textColors.add(key(v), e.el.tl);
     textRgba.set(key(v), c);
+    const behind = parseColor(e.el.bg);
+    if (background && behind && !e.el.bi && deltaE(behind, background) <= 0.02) {
+      textOnPage.add(key(v), e.el.tl);
+    }
   }
-  const textRanked = textColors.sorted();
-  const fgEntry = textRanked[0];
+  const readable = (k: string): boolean => {
+    const c = textRgba.get(k);
+    return !background || (c !== undefined && contrastRatio(c, background) >= 3);
+  };
+  const usePairs = textOnPage.totalWeight >= textColors.totalWeight * 0.3;
+  const counter = usePairs ? textOnPage : textColors;
+  const fgEntry = counter.sorted().find((t) => readable(t.key)) ?? counter.sorted()[0];
   const foreground = fgEntry ? textRgba.get(fgEntry.key) : undefined;
   if (fgEntry && foreground) {
-    const s = share(fgEntry.weight, textColors.totalWeight);
+    const s = share(fgEntry.weight, counter.totalWeight);
     push(
       'foreground',
       foreground,
       0.5 + s * 0.45,
-      `Most common text colour (${Math.round(s * 100)}% of characters).`,
+      usePairs
+        ? `Most common text colour on the page background (${Math.round(s * 100)}% of those characters).`
+        : `Most common text colour (${Math.round(s * 100)}% of characters).`,
     );
   }
 
@@ -163,11 +200,12 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
     primary = buttonRgba.get(topChromaticButton.key);
     const s = share(topChromaticButton.count, buttonBgs.totalCount);
     if (primary) {
+      const matchesBrand = brand !== null && deltaE(primary, brand.color) <= BRAND_MATCH;
       push(
         'primary',
         primary,
-        0.5 + 0.35 * s,
-        `Most frequent saturated button background (${topChromaticButton.count} of ${buttonBgs.totalCount} filled buttons).`,
+        0.5 + 0.35 * s + (matchesBrand ? 0.1 : 0),
+        `Most frequent saturated button background (${topChromaticButton.count} of ${buttonBgs.totalCount} filled buttons).${matchesBrand ? ' Matches the logo colour.' : ''}`,
       );
     }
   } else if (chromaticLink) {
@@ -182,7 +220,15 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
   } else {
     const chromaticPalette = colors.palette.find((p) => p.chromatic && p.alpha === 1);
     const neutralButton = buttonBgs.sorted('count')[0];
-    if (chromaticPalette) {
+    if (brand && isChromatic(brand.color)) {
+      primary = brand.color;
+      push(
+        'primary',
+        primary,
+        0.4,
+        'No saturated buttons or links found; saturated colour of the logo area.',
+      );
+    } else if (chromaticPalette) {
       primary = parseColor(chromaticPalette.hex) ?? undefined;
       if (primary)
         push('primary', primary, 0.35, 'Most prominent saturated colour in the palette.');
@@ -243,6 +289,30 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
   const sc = topSurface ? surfaceRgba.get(topSurface.key) : undefined;
   if (topSurface && sc) push('surface', sc, 0.5, 'Most common background of card-like containers.');
 
+  // Surface foreground: dominant readable text colour on the surface (text/background pair).
+  if (sc) {
+    const onSurface = new Counter<string>();
+    for (const e of elements) {
+      if (e.el.tl === 0 || e.el.bi) continue;
+      const behind = parseColor(e.el.bg);
+      const c = color(e, 'color');
+      if (!behind || !c || isTransparent(c) || deltaE(behind, sc) > 0.02) continue;
+      if (contrastRatio(c, sc) < 3) continue;
+      onSurface.add(key(vote(c)), e.el.tl);
+      textRgba.set(key(vote(c)), c);
+    }
+    const top = onSurface.sorted()[0];
+    const c = top ? textRgba.get(top.key) : undefined;
+    if (top && c) {
+      push(
+        'surface-foreground',
+        c,
+        0.45,
+        'Most common readable text colour on the surface colour.',
+      );
+    }
+  }
+
   // Border: dominant border colour.
   const borders = new Counter<string>();
   const borderRgba = new Map<string, Rgba>();
@@ -278,5 +348,50 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
     }
   }
 
+  return out;
+}
+
+/**
+ * Combine per-page inferences: for every token the value with the highest summed confidence
+ * wins. Confidence is the winners' mean, scaled by how many of the pages that proposed the token
+ * agree (all agree: +0.05; one of three: ×0.8).
+ */
+export function voteInferences(perPage: Inference[][]): Inference[] {
+  const order: string[] = [];
+  const byToken = new Map<string, Inference[]>();
+  for (const list of perPage) {
+    for (const inf of list) {
+      const votes = byToken.get(inf.token);
+      if (votes) votes.push(inf);
+      else {
+        order.push(inf.token);
+        byToken.set(inf.token, [inf]);
+      }
+    }
+  }
+  const out: Inference[] = [];
+  for (const token of order) {
+    const votes = byToken.get(token) ?? [];
+    const tally = new Map<string, { weight: number; list: Inference[] }>();
+    for (const v of votes) {
+      const t = tally.get(v.value) ?? { weight: 0, list: [] };
+      t.weight += v.confidence;
+      t.list.push(v);
+      tally.set(v.value, t);
+    }
+    let winner: { weight: number; list: Inference[] } | undefined;
+    for (const t of tally.values()) if (!winner || t.weight > winner.weight) winner = t;
+    const first = winner?.list[0];
+    if (!winner || !first) continue;
+    const agree = winner.list.length;
+    const mean = winner.list.reduce((sum, v) => sum + v.confidence, 0) / agree;
+    const confidence =
+      mean * (0.7 + (0.3 * agree) / votes.length) + (agree === votes.length ? 0.05 : 0);
+    out.push({
+      ...first,
+      confidence: round(Math.max(0, Math.min(1, confidence)), 2),
+      rationale: `${first.rationale} Chosen on ${agree} of ${votes.length} page(s) with a candidate.`,
+    });
+  }
   return out;
 }

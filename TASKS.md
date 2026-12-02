@@ -91,7 +91,8 @@ Legend: **AC** = acceptance criteria.
   - Done without a new fetch: the bodies of stylesheet responses the browser already loaded through the proxy are parsed in a detached `CSSStyleSheet` (40 sheets / 2 MB each / 8 MB per load). Bundled runtime only; URLs and text are never stored.
 - [x] Component-level extraction (per-component token sets and HTML-free specs).
   - Done as `component.<kind>.<variant>.*` in tokens.json (references to primitives where values match, per-variant states) and `--<kind>-<variant>-*` in tokens.css. Variant names (button primary/secondary by the inferred primary colour) are shared with DESIGN.md. States are attached to the variants whose elements they matched.
-- [ ] Better semantic inference (role voting across pages, text/background pairs, brand colour from logo area without copying the logo).
+- [x] Better semantic inference (role voting across pages, text/background pairs, brand colour from logo area without copying the logo).
+  - Roles are inferred per page and voted (agreement scales confidence). Foreground comes from text on the page background; `surface-foreground` pairs text with the card surface (used for shadcn `card`). `brand` is the dominant saturated colour inside the logo box of the screenshot (located from element boxes; only the colour is kept), or a coloured text wordmark; it backs up and confirms `primary`.
 
 ## Phase 4 — Framework integrations
 
