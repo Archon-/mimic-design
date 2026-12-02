@@ -23,6 +23,7 @@ export const ANALYZE_OPTIONS = {
   viewports: { type: 'string', default: DEFAULT_VIEWPORTS.join(',') },
   screenshots: { type: 'string', default: 'viewport' },
   dark: { type: 'string', default: 'auto' },
+  'probe-states': { type: 'boolean', default: false },
   'max-elements': { type: 'string' },
   'max-pages': { type: 'string' },
   'max-requests': { type: 'string' },
@@ -59,6 +60,7 @@ export interface AnalyzeArgs {
   viewports: Viewport[];
   screenshotMode: ScreenshotMode;
   darkMode: 'auto' | 'never' | 'always' | 'class';
+  probeStates: boolean;
   limits: Limits;
   allowPrivate: boolean;
   force: boolean;
@@ -104,6 +106,7 @@ export function analyzeArgs(argv: string[]): AnalyzeArgs & { help: boolean } {
     ),
     screenshotMode: screenshotMode as ScreenshotMode,
     darkMode: darkMode as AnalyzeArgs['darkMode'],
+    probeStates: values['probe-states'],
     limits,
     allowPrivate: values['allow-private'],
     force: values.force,

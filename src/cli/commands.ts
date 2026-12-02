@@ -54,6 +54,7 @@ export async function analyzeCommand(argv: string[], print: Print, log: Print): 
     viewports: args.viewports,
     screenshotMode: args.screenshotMode,
     darkMode: args.darkMode,
+    probeStates: args.probeStates,
     limits: args.limits,
     allowPrivate: args.allowPrivate,
     force: args.force,
@@ -527,6 +528,8 @@ Run "node mimic.mjs <command> --help" for command options.`,
   --screenshots <mode>     viewport | full | none (default viewport)
   --dark <mode>            auto | always | never | class — extra dark capture (default auto);
                            class toggles a declared .dark / data-theme theme on <html>
+  --probe-states           Measure hover/focus/active styles of buttons, links and inputs by
+                           forcing the pseudo-classes (DevTools); no events, clicks or typing
   --max-elements <n>       Elements per capture (default 1500)
   --max-pages <n>          URLs per run, same origin (default 3, max 10)
   --max-requests <n>       Requests per page load (default 500)

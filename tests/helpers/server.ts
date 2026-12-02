@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -58,6 +58,12 @@ export async function startFixtureServer(port = 0): Promise<FixtureServer> {
       return;
     }
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    if (extname(file) === '.html') {
+      // A second origin for the same server: 127.0.0.1 and localhost are different origins.
+      const altOrigin = `http://localhost:${(server.address() as AddressInfo).port}`;
+      res.end(readFileSync(file, 'utf8').replaceAll('__ALT_ORIGIN__', altOrigin));
+      return;
+    }
     createReadStream(file).pipe(res);
   });
   await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));

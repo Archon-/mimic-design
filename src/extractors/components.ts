@@ -217,7 +217,7 @@ export function extractComponents(
 
     // A state rule belongs to this component when its selector matched one of the members.
     const memberKeys = new Set(members.map(memberKey));
-    const states = new Map<string, { state: string; declarations: Record<string, string> }>();
+    const states = new Map<string, Component['states'][number]>();
     captures.forEach((c) => {
       const page = members.find((m) => m.capture === c)?.page;
       if (page === undefined) return;
@@ -229,17 +229,25 @@ export function extractComponents(
         const declarations = Object.fromEntries(
           Object.entries(rule.declarations).map(([k, v]) => [k, sanitizeCssValue(v, 160)]),
         );
-        const key = `${rule.state}|${JSON.stringify(declarations)}`;
-        if (!states.has(key)) states.set(key, { state: rule.state, declarations });
+        const source = rule.source ?? 'stylesheet';
+        const key = `${source}|${rule.state}|${JSON.stringify(declarations)}`;
+        if (!states.has(key)) states.set(key, { state: rule.state, declarations, source });
       }
     });
+    // A measured state supersedes stylesheet rules for the same pseudo-class.
+    const probedStates = new Set(
+      [...states.values()].filter((s) => s.source === 'probed').map((s) => s.state),
+    );
+    const keptStates = [...states.values()]
+      .filter((s) => s.source === 'probed' || !probedStates.has(s.state))
+      .sort((a, b) => (a.source === 'probed' ? 0 : 1) - (b.source === 'probed' ? 0 : 1));
 
     components.push({
       kind,
       count: members.length,
       detection: DETECTION[kind],
       variants: kept.map((v) => ({ count: v.count, style: v.style })),
-      states: [...states.values()].slice(0, 6),
+      states: keptStates.slice(0, 6),
     });
   }
   const order = Object.keys(DETECTION) as ComponentKind[];

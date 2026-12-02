@@ -568,10 +568,19 @@ function motion(a: Analysis): string[] {
   );
   const states = a.components.flatMap((c) => c.states.map((s) => ({ kind: c.kind, ...s })));
   if (states.length > 0) {
-    out.push('', '**Interaction states (from stylesheets, not triggered):**', '');
+    const probed = states.some((s) => s.source === 'probed');
+    out.push(
+      '',
+      probed
+        ? '**Interaction states (_measured_ ones were rendered by forcing the pseudo-class; the rest come from stylesheets):**'
+        : '**Interaction states (from stylesheets, not triggered):**',
+      '',
+    );
     for (const s of states.slice(0, 10)) {
       out.push(
-        `- ${s.kind} \`:${s.state}\` → ${Object.entries(s.declarations)
+        `- ${s.kind} \`:${s.state}\`${s.source === 'probed' ? ' _(measured)_' : ''} → ${Object.entries(
+          s.declarations,
+        )
           .map(([k, v]) => code(`${k}: ${v}`))
           .join(', ')}`,
       );
@@ -636,7 +645,9 @@ function components(a: Analysis): string[] {
     c.variants.forEach((v, i) => out.push(`- **Variant ${i + 1}:** ${variantLine(v)}`));
     for (const s of c.states.slice(0, 4)) {
       out.push(
-        `- \`:${s.state}\` → ${Object.entries(s.declarations)
+        `- \`:${s.state}\`${s.source === 'probed' ? ' _(measured)_' : ''} → ${Object.entries(
+          s.declarations,
+        )
           .map(([k, v]) => code(`${k}: ${v}`))
           .join(', ')}`,
       );
@@ -775,7 +786,7 @@ function sources(
     `- **Captured:** ${manifest.createdAt} with ${manifest.acquisition}; viewports ${manifest.viewports.map((v) => `${v.name} ${v.width}×${v.height}`).join(', ')}; tokens from ${a.reference.primaryViewport}.`,
   );
   out.push(
-    `- **Coverage:** ${a.stats.elementsAnalyzed} elements, ${a.stats.uniqueStyles} unique computed styles, ${a.stats.stylesheetsAccessible} readable / ${a.stats.stylesheetsInaccessible} cross-origin stylesheets.`,
+    `- **Coverage:** ${a.stats.elementsAnalyzed} elements, ${a.stats.uniqueStyles} unique computed styles, ${a.stats.stylesheetsAccessible} readable stylesheets (${a.stats.stylesheetsRecovered} of them cross-origin, parsed from the downloaded file), ${a.stats.stylesheetsInaccessible} unreadable.`,
   );
   out.push(
     '- **Confidence legend:** _measured_ = read from computed styles or stylesheets; _derived_ = computed from measurements by a fixed rule; _inferred_ = heuristic role assignment (confidence 0–1); _interpretation_ = written by the agent from screenshots and measurements.',

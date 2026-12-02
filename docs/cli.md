@@ -31,6 +31,7 @@ node mimic.mjs analyze <url> [url…] [options]
 | `--viewports <list>`   | `mobile,tablet,desktop` | Presets or `name:WxH` / `WxH` (240–3840 × 240–4320).                                                                       |
 | `--screenshots <mode>` | `viewport`              | `viewport`, `full` (height-capped at 8000px) or `none`.                                                                    |
 | `--dark <mode>`        | `auto`                  | Extra dark capture: `auto` (when stylesheets use `prefers-color-scheme: dark`), `always`, `never`, or `class` (see below). |
+| `--probe-states`       | off                     | Measure hover, focus-visible and active styles of buttons, links and inputs (see below).                                   |
 | `--max-elements <n>`   | `1500`                  | Elements per capture (50–10000), prioritised by semantics and area.                                                        |
 | `--max-pages <n>`      | `3`                     | URLs per run (1–10), same origin. No crawling.                                                                             |
 | `--max-requests <n>`   | `500`                   | Network requests per page load.                                                                                            |
@@ -51,6 +52,32 @@ conventional dark class and attributes (`dark`, `theme-dark`, `data-theme`, `dat
 the one change Mimic makes to a page, it uses a fixed script, and nothing is clicked or typed.
 Page scripts that watch the DOM can react to it, so use it deliberately. If no class-based dark
 theme is declared in the readable stylesheets, the run warns and captures nothing extra.
+
+### Measuring interaction states
+
+Without options, hover, focus and active styles come from stylesheet rules whose selectors match
+captured elements. `--probe-states` measures them as rendered instead: on the primary viewport's
+light capture, Mimic picks one button, link and input per distinct computed style (up to 24),
+forces `:hover`, `:focus` + `:focus-visible` and `:hover` + `:active` on them through the DevTools
+protocol (`CSS.forcePseudoState`, the mechanism behind the DevTools `:hov` panel), waits for
+transitions (at most 1 s), and records the computed values that changed. Active is reported as
+the change from hover.
+
+Forcing a pseudo-class only changes which CSS selectors match. No mouse, pointer, focus or
+keyboard events are dispatched, so page scripts are not notified, menus that open on
+`mouseenter` stay closed, and nothing is clicked, typed or submitted. Every forced state is
+cleared before the next capture. Measured states are marked _(measured)_ in `DESIGN.md` and take
+precedence over stylesheet rules for the same pseudo-class.
+
+### Cross-origin stylesheets
+
+Browsers hide the rules of stylesheets from other origins (a CDN, a font service) from scripts.
+The bundled runtime keeps the bodies of those stylesheet responses, which the browser already
+downloaded through the policy proxy, and the collector parses them in a detached
+`CSSStyleSheet` that is never attached to the page. Their custom properties, breakpoints and
+state rules are then read like any other sheet. No extra request is made, and the URLs and CSS
+text are never written to disk. Caps: 40 sheets, 2 MB each, 8 MB per page load. `@import` rules
+inside a recovered sheet are not followed. The summary reports recovered and unreadable sheets.
 
 ## ingest
 

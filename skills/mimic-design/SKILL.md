@@ -79,7 +79,8 @@ node <skill-dir>/scripts/mimic.mjs analyze https://example.com https://example.c
 - Defaults: viewports mobile 390×844, tablet 768×1024, desktop 1440×900; viewport screenshots;
   an extra dark capture when the site supports `prefers-color-scheme: dark`; output `.mimic/`.
 - Useful options: `--viewports mobile,desktop`, `--screenshots full|none`, `--dark class` (render a `.dark` / `data-theme` theme; it changes the
-  page's `<html>` class, so tell the user), `--max-elements`,
+  page's `<html>` class, so tell the user), `--probe-states` (measure hover/focus/active by
+  forcing pseudo-classes; no events fire), `--max-elements`,
   `--timeout`, `--force` (replace an existing analysis), `--allow-private` (LAN dev servers, ask
   first). Up to 3 same-origin URLs per run by default; Mimic never crawls links.
 - Reuse an existing `.mimic/` instead of re-running the browser. Use `--out` for separate

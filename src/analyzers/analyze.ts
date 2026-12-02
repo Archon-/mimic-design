@@ -256,6 +256,7 @@ export function buildAnalysis(raw: RawCapture, options: AnalyzeOptions = {}): An
       uniqueStyles: captures.reduce((s, c) => s + c.data.styles.length, 0),
       stylesheetsAccessible: Math.max(0, ...captures.map((c) => c.data.stylesheets.accessible)),
       stylesheetsInaccessible: Math.max(0, ...captures.map((c) => c.data.stylesheets.inaccessible)),
+      stylesheetsRecovered: Math.max(0, ...captures.map((c) => c.data.stylesheets.recovered)),
     },
     colors: {
       palette: colors.palette,

@@ -82,11 +82,13 @@ Legend: **AC** = acceptance criteria.
 - [~] Screenshot-only analysis (palette quantisation, layout estimates) when no browser is available.
   - AC: all values labelled `visually-estimated`; works offline.
   - Done in 0.2.0 for colours (`mimic.mjs screenshots`): tokens are `inferred`, confidence ≤ 0.4, noted as visually estimated. Layout, type and spacing estimates are not implemented.
-- [ ] Interaction-state probing (opt-in hover/focus on non-submitting elements).
+- [x] Interaction-state probing (opt-in hover/focus on non-submitting elements).
+  - Done as `analyze --probe-states`: `CSS.forcePseudoState` on up to 24 buttons, links and inputs of the primary viewport (hover, focus-visible, active); changed computed values are stored as `source: "probed"` state rules. No events are dispatched; an integration test uses an event tripwire fixture.
 - [x] Render class-based dark themes (opt-in: toggle `.dark` / `data-theme` on `<html>` in an isolated context) instead of only reporting declarations.
   - Done in 0.2.0 as `analyze --dark class`; integration tests on the class-theme fixture. Only the conventional class and attribute names are toggled.
-- [ ] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
+- [x] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
   - AC: never clicks, types or submits; documented safety rules.
+  - Done without a new fetch: the bodies of stylesheet responses the browser already loaded through the proxy are parsed in a detached `CSSStyleSheet` (40 sheets / 2 MB each / 8 MB per load). Bundled runtime only; URLs and text are never stored.
 - [ ] Component-level extraction (per-component token sets and HTML-free specs).
 - [ ] Better semantic inference (role voting across pages, text/background pairs, brand colour from logo area without copying the logo).
 

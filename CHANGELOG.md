@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Cross-origin stylesheets are read: the bundled runtime parses the stylesheet responses the
+  browser already downloaded through the policy proxy, so their custom properties, breakpoints
+  and state rules are no longer missing. No extra requests; URLs and CSS text are not stored.
+  `analysis.json` stats gain `stylesheetsRecovered`.
+- `analyze --probe-states`: measures hover, focus-visible and active styles of buttons, links and
+  inputs by forcing pseudo-classes through DevTools (no events are dispatched). Measured states
+  are marked `source: "probed"` and _(measured)_ in DESIGN.md.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

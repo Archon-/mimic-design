@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture Cross-Origin Stylesheet</title>
+    <!--
+      Fixture "cross-origin": the theme lives in a stylesheet on another origin (the fixture
+      server rewrites __ALT_ORIGIN__ to http://localhost:<port>). The CSSOM hides its rules, so
+      custom properties, breakpoints and state rules are only found by parsing the downloaded file.
+      Interactive elements also get hover/focus styles for state probing.
+    -->
+    <link rel="stylesheet" href="__ALT_ORIGIN__/cross-origin/theme.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav><a href="#docs">Docs</a> <a href="#pricing">Pricing</a></nav>
+    </header>
+    <main>
+      <h1>Cross-origin theme</h1>
+      <p>Body copy that uses the foreground colour from the external theme stylesheet.</p>
+      <p>
+        <button class="btn" type="button">Get started</button>
+        <button class="btn btn-secondary" type="button">Learn more</button>
+      </p>
+      <p><a class="inline-link" href="#more">Read the guide</a></p>
+      <label>Email <input type="email" /></label>
+    </main>
+    <script>
+      // Tripwire for state probing: any real interaction event turns the page red, which a
+      // later capture would measure.
+      for (const type of [
+        'mouseover',
+        'mouseenter',
+        'pointerover',
+        'pointerdown',
+        'mousedown',
+        'focusin',
+        'focus',
+        'click',
+        'keydown',
+      ]) {
+        document.addEventListener(
+          type,
+          () => document.documentElement.style.setProperty('--xo-background', '#ff0000'),
+          true,
+        );
+      }
+    </script>
+  </body>
+</html>

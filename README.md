@@ -233,10 +233,12 @@ see [SECURITY.md](SECURITY.md).
 
 ## ⚠️ Limitations
 
-- Styles are captured once the page has loaded. States driven by scrolling, hovering or
-  JavaScript only show up through stylesheet rules.
-- Stylesheets from other origins can't be read, so their custom properties, media queries and
-  state rules are missing. Computed styles are still measured.
+- Styles are captured once the page has loaded. Hover, focus and active states come from
+  stylesheet rules, or are measured with `--probe-states`. States driven by scrolling or
+  JavaScript are not captured.
+- Stylesheets from other origins are parsed from the file the browser downloaded (bundled runtime
+  only). Sheets that were never downloaded, or exceed the size caps, stay unreadable; the MCP
+  fallback can't read cross-origin sheets at all.
 - Semantic roles are heuristics with confidence scores. The agent and you confirm them.
 - Class-based dark themes are reported from their declarations. Add `--dark class` to render
   them (it sets the dark class on `<html>`, the one change Mimic makes to a page).
@@ -246,8 +248,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
-Next up: opt-in probing of interaction states, reading
-cross-origin stylesheets through the policy proxy, and a tagged release. The full backlog is in
+Next up: component-level token sets, better semantic inference, and a tagged release. The full backlog is in
 [TASKS.md](TASKS.md).
 
 ## 📚 Documentation

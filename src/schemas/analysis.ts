@@ -157,6 +157,8 @@ export const ComponentSchema = z.object({
     z.object({
       state: z.string(),
       declarations: z.record(z.string(), z.string()),
+      /** `probed`: measured with `--probe-states`; otherwise read from a stylesheet rule. */
+      source: z.enum(['stylesheet', 'probed']).optional(),
     }),
   ),
 });
@@ -203,6 +205,8 @@ export const AnalysisSchema = z.object({
     uniqueStyles: z.number().int(),
     stylesheetsAccessible: z.number().int(),
     stylesheetsInaccessible: z.number().int(),
+    /** Cross-origin sheets read from the downloaded response (included in `stylesheetsAccessible`). */
+    stylesheetsRecovered: z.number().int().default(0),
   }),
   colors: z.object({
     palette: z.array(PaletteColorSchema),

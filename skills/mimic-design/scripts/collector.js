@@ -4,6 +4,8 @@
     const maxElements = options?.maxElements ?? 1500;
     const maxStyleRules = options?.maxStyleRules ?? 25e3;
     const maxCustomProperties = options?.maxCustomProperties ?? 400;
+    const externalSheets = /* @__PURE__ */ new Map();
+    for (const sheet of options?.externalSheets ?? []) externalSheets.set(sheet.href, sheet.text);
     const MAX_WALK = 4e4;
     const doc = document;
     const root = doc.documentElement;
@@ -346,6 +348,11 @@
     const chosen = truncated ? [...candidates].sort((a, b) => b.score - a.score || a.order - b.order).slice(0, maxElements).sort((a, b) => a.order - b.order) : candidates;
     const indexOf = /* @__PURE__ */ new Map();
     chosen.forEach((c, i) => indexOf.set(c.el, i));
+    if (options?.exposeElements) {
+      globalThis[options.exposeElements] = chosen.map(
+        (c) => c.el
+      );
+    }
     const elements = chosen.map((c) => {
       let parent = c.el.parentNode;
       let p = -1;
@@ -515,6 +522,7 @@
     let sheetsTotal = 0;
     let accessible = 0;
     let inaccessible = 0;
+    let recovered = 0;
     let sheetsTruncated = false;
     let mediaPrefersDark = false;
     let classDarkRules = 0;
@@ -618,15 +626,19 @@
         } else if (rule instanceof CSSKeyframesRule) {
           keyframes++;
         } else if (rule instanceof CSSImportRule) {
-          try {
-            const imported = rule.styleSheet;
-            if (imported) {
-              sheetsTotal++;
-              walkRules(imported.cssRules, media, parentSelector);
-              accessible++;
+          const imported = rule.styleSheet;
+          if (imported) {
+            sheetsTotal++;
+            let importedRules;
+            try {
+              importedRules = imported.cssRules;
+            } catch {
+              importedRules = recover(rule.href);
             }
-          } catch {
-            inaccessible++;
+            if (importedRules) {
+              accessible++;
+              walkRules(importedRules, media, parentSelector);
+            } else inaccessible++;
           }
         } else if ("cssRules" in rule) {
           const group = rule;
@@ -638,12 +650,28 @@
       ...Array.from(doc.styleSheets),
       ...Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []
     ];
+    function recover(href) {
+      if (!href) return null;
+      const text = externalSheets.get(href);
+      if (text === void 0) return null;
+      try {
+        const detached = new CSSStyleSheet();
+        detached.replaceSync(text);
+        recovered++;
+        return detached.cssRules;
+      } catch {
+        return null;
+      }
+    }
     for (const sheet of sheets) {
       sheetsTotal++;
       let rules;
       try {
         rules = sheet.cssRules;
       } catch {
+        rules = recover(sheet.href);
+      }
+      if (!rules) {
         inaccessible++;
         continue;
       }
@@ -711,6 +739,7 @@
         total: sheetsTotal,
         accessible,
         inaccessible,
+        recovered,
         rulesScanned,
         truncated: sheetsTruncated,
         prefersDark: mediaPrefersDark,

@@ -88,6 +88,7 @@ export function fakeCollector(
       total: 1,
       accessible: 1,
       inaccessible: 0,
+      recovered: 0,
       rulesScanned: 10,
       truncated: false,
       prefersDark: false,

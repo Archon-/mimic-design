@@ -20,8 +20,12 @@ secondary button is meaningful); cards must repeat.
 ## States
 
 `:hover`, `:focus`, `:focus-visible`, `:active` and `:disabled` come from **stylesheet rules**
-whose selectors matched the component's elements. Nothing was hovered, clicked, focused or
-submitted. States from cross-origin stylesheets and JavaScript-driven states are unavailable.
+whose selectors matched the component's elements (cross-origin sheets included when the bundled
+runtime could parse them). With `--probe-states`, hover, focus-visible and active are also
+**measured**: the pseudo-class was forced through DevTools and the changed computed values were
+recorded. These are marked `source: "probed"` in `analysis.json` and _(measured)_ in DESIGN.md,
+and replace stylesheet rules for the same pseudo-class. No events were dispatched; nothing was
+hovered, clicked, focused or submitted. JavaScript-driven states are unavailable.
 
 ## Interpreting
 

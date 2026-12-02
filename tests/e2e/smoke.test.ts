@@ -188,6 +188,27 @@ describe('mimic.mjs end to end', () => {
     expect(css).not.toMatch(/--color-border:/);
   });
 
+  it('reads cross-origin stylesheets and measures states with --probe-states', async () => {
+    const dir = join(tmp, 'xo');
+    const r = await cli([
+      'analyze',
+      server.url('/cross-origin/'),
+      '--out',
+      dir,
+      '--viewports',
+      'desktop',
+      '--screenshots',
+      'none',
+      '--probe-states',
+    ]);
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/cross-origin recovered 1\), unreadable 0/);
+    const design = await readFile(join(dir, 'DESIGN.md'), 'utf8');
+    expect(design).toMatch(/`:hover` _\(measured\)_ → `background-color: rgb\(154, 52, 18\)`/);
+    const raw = await readFile(join(dir, 'raw/capture.json'), 'utf8');
+    expect(raw).not.toContain('theme.css');
+  });
+
   it('prints actionable errors for bad input', async () => {
     const r = await cli(['analyze', 'file:///etc/passwd', '--out', join(tmp, 'x')]);
     expect(r.code).toBe(1);

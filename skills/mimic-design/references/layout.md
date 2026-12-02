@@ -6,7 +6,8 @@
 - **Layout systems**: counts of flex and grid containers, grid column counts from computed
   `grid-template-columns`, `justify-content` values, text alignment weighted by characters.
 - **Breakpoints**: `min-width`/`max-width` (and range syntax) values from readable media
-  queries, by frequency. Cross-origin stylesheets are missing from this list.
+  queries, by frequency. Cross-origin sheets count when the bundled runtime parsed them; sheets
+  reported as unreadable in the summary are missing.
 - **Responsive table** (first URL, every viewport): root/body/h1 font sizes, widest container,
   maximum grid columns, whether navigation links are visible, horizontal overflow.
 - **Observations**: deterministic sentences such as "Max grid columns: 1 (mobile) → 3 (desktop)".

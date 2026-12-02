@@ -8338,10 +8338,17 @@ function motion(a) {
   );
   const states = a.components.flatMap((c) => c.states.map((s) => ({ kind: c.kind, ...s })));
   if (states.length > 0) {
-    out.push("", "**Interaction states (from stylesheets, not triggered):**", "");
+    const probed = states.some((s) => s.source === "probed");
+    out.push(
+      "",
+      probed ? "**Interaction states (_measured_ ones were rendered by forcing the pseudo-class; the rest come from stylesheets):**" : "**Interaction states (from stylesheets, not triggered):**",
+      ""
+    );
     for (const s of states.slice(0, 10)) {
       out.push(
-        `- ${s.kind} \`:${s.state}\` → ${Object.entries(s.declarations).map(([k, v]) => code(`${k}: ${v}`)).join(", ")}`
+        `- ${s.kind} \`:${s.state}\`${s.source === "probed" ? " _(measured)_" : ""} → ${Object.entries(
+          s.declarations
+        ).map(([k, v]) => code(`${k}: ${v}`)).join(", ")}`
       );
     }
   }
@@ -8398,7 +8405,9 @@ function components(a) {
     c.variants.forEach((v, i) => out.push(`- **Variant ${i + 1}:** ${variantLine(v)}`));
     for (const s of c.states.slice(0, 4)) {
       out.push(
-        `- \`:${s.state}\` → ${Object.entries(s.declarations).map(([k, v]) => code(`${k}: ${v}`)).join(", ")}`
+        `- \`:${s.state}\`${s.source === "probed" ? " _(measured)_" : ""} → ${Object.entries(
+          s.declarations
+        ).map(([k, v]) => code(`${k}: ${v}`)).join(", ")}`
       );
     }
     out.push("");
@@ -8526,7 +8535,7 @@ function sources(a, manifest) {
     `- **Captured:** ${manifest.createdAt} with ${manifest.acquisition}; viewports ${manifest.viewports.map((v) => `${v.name} ${v.width}×${v.height}`).join(", ")}; tokens from ${a.reference.primaryViewport}.`
   );
   out.push(
-    `- **Coverage:** ${a.stats.elementsAnalyzed} elements, ${a.stats.uniqueStyles} unique computed styles, ${a.stats.stylesheetsAccessible} readable / ${a.stats.stylesheetsInaccessible} cross-origin stylesheets.`
+    `- **Coverage:** ${a.stats.elementsAnalyzed} elements, ${a.stats.uniqueStyles} unique computed styles, ${a.stats.stylesheetsAccessible} readable stylesheets (${a.stats.stylesheetsRecovered} of them cross-origin, parsed from the downloaded file), ${a.stats.stylesheetsInaccessible} unreadable.`
   );
   out.push(
     "- **Confidence legend:** _measured_ = read from computed styles or stylesheets; _derived_ = computed from measurements by a fixed rule; _inferred_ = heuristic role assignment (confidence 0–1); _interpretation_ = written by the agent from screenshots and measurements."
@@ -9288,16 +9297,21 @@ function extractComponents(groups, captures) {
         const declarations = Object.fromEntries(
           Object.entries(rule.declarations).map(([k, v]) => [k, sanitizeCssValue(v, 160)])
         );
-        const key2 = `${rule.state}|${JSON.stringify(declarations)}`;
-        if (!states.has(key2)) states.set(key2, { state: rule.state, declarations });
+        const source = rule.source ?? "stylesheet";
+        const key2 = `${source}|${rule.state}|${JSON.stringify(declarations)}`;
+        if (!states.has(key2)) states.set(key2, { state: rule.state, declarations, source });
       }
     });
+    const probedStates = new Set(
+      [...states.values()].filter((s) => s.source === "probed").map((s) => s.state)
+    );
+    const keptStates = [...states.values()].filter((s) => s.source === "probed" || !probedStates.has(s.state)).sort((a, b) => (a.source === "probed" ? 0 : 1) - (b.source === "probed" ? 0 : 1));
     components2.push({
       kind,
       count: members2.length,
       detection: DETECTION[kind],
       variants: kept.map((v) => ({ count: v.count, style: v.style })),
-      states: [...states.values()].slice(0, 6)
+      states: keptStates.slice(0, 6)
     });
   }
   const order = Object.keys(DETECTION);
@@ -10013,7 +10027,9 @@ var ComponentSchema = object({
   states: array(
     object({
       state: string2(),
-      declarations: record(string2(), string2())
+      declarations: record(string2(), string2()),
+      /** `probed`: measured with `--probe-states`; otherwise read from a stylesheet rule. */
+      source: _enum(["stylesheet", "probed"]).optional()
     })
   )
 });
@@ -10054,7 +10070,9 @@ var AnalysisSchema = object({
     elementsAnalyzed: number2().int(),
     uniqueStyles: number2().int(),
     stylesheetsAccessible: number2().int(),
-    stylesheetsInaccessible: number2().int()
+    stylesheetsInaccessible: number2().int(),
+    /** Cross-origin sheets read from the downloaded response (included in `stylesheetsAccessible`). */
+    stylesheetsRecovered: number2().int().default(0)
   }),
   colors: object({
     palette: array(PaletteColorSchema),
@@ -10599,7 +10617,8 @@ function buildAnalysis(raw, options = {}) {
       elementsAnalyzed: elements.length,
       uniqueStyles: captures.reduce((s, c) => s + c.data.styles.length, 0),
       stylesheetsAccessible: Math.max(0, ...captures.map((c) => c.data.stylesheets.accessible)),
-      stylesheetsInaccessible: Math.max(0, ...captures.map((c) => c.data.stylesheets.inaccessible))
+      stylesheetsInaccessible: Math.max(0, ...captures.map((c) => c.data.stylesheets.inaccessible)),
+      stylesheetsRecovered: Math.max(0, ...captures.map((c) => c.data.stylesheets.recovered))
     },
     colors: {
       palette: colors2.palette,
@@ -10703,7 +10722,13 @@ var StateRuleSchema = object({
   kinds: array(_enum(ELEMENT_KINDS)).max(20),
   /** Indices of captured elements the rule's base selector matched. */
   elements: array(number2().int().min(0)).max(50),
-  declarations: record(short(40), short(240))
+  declarations: record(short(40), short(240)),
+  /**
+   * `stylesheet` (default): read from a pseudo-class rule. `probed`: measured by forcing the
+   * pseudo-class on the element with `--probe-states`; declarations are the computed values that
+   * changed.
+   */
+  source: _enum(["stylesheet", "probed"]).optional()
 });
 var CollectorResultSchema = object({
   collectorVersion: literal(COLLECTOR_VERSION),
@@ -10735,6 +10760,12 @@ var CollectorResultSchema = object({
     total: number2().int().min(0),
     accessible: number2().int().min(0),
     inaccessible: number2().int().min(0),
+    /**
+     * Cross-origin sheets the CSSOM refused to expose but that were parsed from the response the
+     * browser had already downloaded (bundled runtime only). Counted in `accessible`, not
+     * `inaccessible`.
+     */
+    recovered: number2().int().min(0).default(0),
     rulesScanned: number2().int().min(0),
     truncated: boolean2(),
     prefersDark: boolean2(),
@@ -10764,7 +10795,17 @@ var CollectorResultSchema = object({
 var CollectorOptionsSchema = object({
   maxElements: number2().int().min(1),
   maxStyleRules: number2().int().min(1),
-  maxCustomProperties: number2().int().min(0)
+  maxCustomProperties: number2().int().min(0),
+  /**
+   * Text of cross-origin stylesheets the browser downloaded, keyed by URL. Used only for sheets
+   * whose `cssRules` are not readable; the URLs and text are never returned.
+   */
+  externalSheets: array(object({ href: string2(), text: string2() })).optional(),
+  /**
+   * When set, the captured DOM elements are kept on `globalThis[exposeElements]` (isolated world
+   * only) so acquisition can force pseudo-states on them by index.
+   */
+  exposeElements: string2().optional()
 });
 var CaptureSchema = object({
   viewport: object({
@@ -10812,6 +10853,8 @@ function collectPage(options) {
   const maxElements = options?.maxElements ?? 1500;
   const maxStyleRules = options?.maxStyleRules ?? 25e3;
   const maxCustomProperties = options?.maxCustomProperties ?? 400;
+  const externalSheets = /* @__PURE__ */ new Map();
+  for (const sheet of options?.externalSheets ?? []) externalSheets.set(sheet.href, sheet.text);
   const MAX_WALK = 4e4;
   const doc = document;
   const root = doc.documentElement;
@@ -11154,6 +11197,11 @@ function collectPage(options) {
   const chosen = truncated ? [...candidates].sort((a, b) => b.score - a.score || a.order - b.order).slice(0, maxElements).sort((a, b) => a.order - b.order) : candidates;
   const indexOf = /* @__PURE__ */ new Map();
   chosen.forEach((c, i) => indexOf.set(c.el, i));
+  if (options?.exposeElements) {
+    globalThis[options.exposeElements] = chosen.map(
+      (c) => c.el
+    );
+  }
   const elements = chosen.map((c) => {
     let parent = c.el.parentNode;
     let p = -1;
@@ -11323,6 +11371,7 @@ function collectPage(options) {
   let sheetsTotal = 0;
   let accessible = 0;
   let inaccessible = 0;
+  let recovered = 0;
   let sheetsTruncated = false;
   let mediaPrefersDark = false;
   let classDarkRules = 0;
@@ -11426,15 +11475,19 @@ function collectPage(options) {
       } else if (rule instanceof CSSKeyframesRule) {
         keyframes++;
       } else if (rule instanceof CSSImportRule) {
-        try {
-          const imported = rule.styleSheet;
-          if (imported) {
-            sheetsTotal++;
-            walkRules(imported.cssRules, media, parentSelector);
-            accessible++;
+        const imported = rule.styleSheet;
+        if (imported) {
+          sheetsTotal++;
+          let importedRules;
+          try {
+            importedRules = imported.cssRules;
+          } catch {
+            importedRules = recover(rule.href);
           }
-        } catch {
-          inaccessible++;
+          if (importedRules) {
+            accessible++;
+            walkRules(importedRules, media, parentSelector);
+          } else inaccessible++;
         }
       } else if ("cssRules" in rule) {
         const group = rule;
@@ -11446,12 +11499,28 @@ function collectPage(options) {
     ...Array.from(doc.styleSheets),
     ...Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []
   ];
+  function recover(href) {
+    if (!href) return null;
+    const text = externalSheets.get(href);
+    if (text === void 0) return null;
+    try {
+      const detached = new CSSStyleSheet();
+      detached.replaceSync(text);
+      recovered++;
+      return detached.cssRules;
+    } catch {
+      return null;
+    }
+  }
   for (const sheet of sheets) {
     sheetsTotal++;
     let rules;
     try {
       rules = sheet.cssRules;
     } catch {
+      rules = recover(sheet.href);
+    }
+    if (!rules) {
       inaccessible++;
       continue;
     }
@@ -11519,6 +11588,7 @@ function collectPage(options) {
       total: sheetsTotal,
       accessible,
       inaccessible,
+      recovered,
       rulesScanned,
       truncated: sheetsTruncated,
       prefersDark: mediaPrefersDark,
@@ -11531,6 +11601,149 @@ function collectPage(options) {
     fontFaces: [...fontFaces.values()],
     stateRules: [...stateRules.values()]
   };
+}
+
+// src/browser/states.ts
+var PROBE_KINDS = /* @__PURE__ */ new Set(["button", "link", "input"]);
+var MAX_PROBE_TARGETS = 24;
+var MAX_TRANSITION_WAIT_MS = 1e3;
+var PROBE_PROPERTIES = {
+  color: "color",
+  "background-color": "background-color",
+  "background-image": "background-image",
+  "border-top-color": "border-color",
+  "box-shadow": "box-shadow",
+  "outline-color": "outline-color",
+  "outline-style": "outline-style",
+  "outline-width": "outline-width",
+  "outline-offset": "outline-offset",
+  "text-decoration-line": "text-decoration-line",
+  opacity: "opacity",
+  transform: "transform",
+  translate: "translate",
+  scale: "scale",
+  filter: "filter"
+};
+var OUTLINE = ["outline-color", "outline-style", "outline-width", "outline-offset"];
+var STATES = [
+  { state: "hover", force: ["hover"], baseline: "rest" },
+  { state: "focus-visible", force: ["focus", "focus-visible"], baseline: "rest" },
+  { state: "active", force: ["hover", "active"], baseline: "hover" }
+];
+function pickProbeTargets(data, max = MAX_PROBE_TARGETS) {
+  const seen = /* @__PURE__ */ new Set();
+  const picked = [];
+  data.elements.forEach((el, index) => {
+    if (picked.length >= max || !PROBE_KINDS.has(el.k)) return;
+    const key2 = `${el.k}|${el.s}`;
+    if (seen.has(key2)) return;
+    seen.add(key2);
+    picked.push(index);
+  });
+  return picked;
+}
+function diffComputed(before, after) {
+  const changed = {};
+  for (const [longhand, name] of Object.entries(PROBE_PROPERTIES)) {
+    const a = after[longhand];
+    if (a === void 0 || a === before[longhand]) continue;
+    changed[name] = a.replace(/url\((?:[^()]|\([^()]*\))*\)/gi, "url()").slice(0, 240);
+  }
+  if (!OUTLINE.some((p) => p in changed)) return changed;
+  const rest = Object.fromEntries(Object.entries(changed).filter(([k]) => !OUTLINE.includes(k)));
+  if (after["outline-style"] === "none") return rest;
+  for (const p of OUTLINE) {
+    const v = after[p];
+    if (v !== void 0) rest[p] = v;
+  }
+  return rest;
+}
+function transitionWaitMs(values) {
+  const times = (s) => (s ?? "").split(",").map((t) => {
+    const m = /^\s*(-?[\d.]+)(ms|s)\s*$/.exec(t);
+    if (!m) return 0;
+    return Number(m[1]) * (m[2] === "s" ? 1e3 : 1);
+  });
+  let longest = 0;
+  for (const v of values) {
+    const durations = times(v["transition-duration"]);
+    const delays = times(v["transition-delay"]);
+    durations.forEach((d, i) => {
+      longest = Math.max(longest, d + Math.max(0, delays[i % Math.max(1, delays.length)] ?? 0));
+    });
+  }
+  return Math.min(MAX_TRANSITION_WAIT_MS, Math.ceil(longest)) + 50;
+}
+var WANTED = /* @__PURE__ */ new Set([
+  ...Object.keys(PROBE_PROPERTIES),
+  "transition-duration",
+  "transition-delay"
+]);
+async function computed(cdp, nodeId) {
+  const { computedStyle } = await cdp.send("CSS.getComputedStyleForNode", { nodeId });
+  const out = {};
+  for (const { name, value } of computedStyle) if (WANTED.has(name)) out[name] = value;
+  return out;
+}
+async function forceAll(cdp, nodeIds, classes) {
+  for (const nodeId of nodeIds) {
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: classes });
+  }
+}
+async function probeStates(cdp, contextId, data) {
+  const indices = pickProbeTargets(data);
+  if (indices.length === 0) return [];
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  await cdp.send("DOM.getDocument", { depth: 0 });
+  const targets = [];
+  for (const index of indices) {
+    const { result } = await cdp.send("Runtime.evaluate", {
+      expression: `globalThis.__mimicDesignProbe?.[${index}]`,
+      contextId,
+      returnByValue: false
+    });
+    if (!result.objectId) continue;
+    const { nodeId } = await cdp.send("DOM.requestNode", { objectId: result.objectId });
+    if (nodeId) targets.push({ index, nodeId });
+  }
+  const nodeIds = targets.map((t) => t.nodeId);
+  const measure = async () => {
+    const all = [];
+    for (const id of nodeIds) all.push(await computed(cdp, id));
+    return all;
+  };
+  const rules = [];
+  try {
+    const rest = await measure();
+    const wait = transitionWaitMs(rest);
+    const measured = { rest };
+    for (const { state, force, baseline } of STATES) {
+      await forceAll(cdp, nodeIds, force);
+      await new Promise((done) => setTimeout(done, wait));
+      const after = await measure();
+      await forceAll(cdp, nodeIds, []);
+      if (state === "hover") measured.hover = after;
+      const before = measured[baseline] ?? rest;
+      targets.forEach((t, i) => {
+        const declarations = diffComputed(before[i] ?? {}, after[i] ?? {});
+        const el = data.elements[t.index];
+        if (!el || Object.keys(declarations).length === 0) return;
+        rules.push({
+          state,
+          kinds: [el.k],
+          elements: [t.index],
+          declarations,
+          source: "probed"
+        });
+      });
+    }
+  } finally {
+    await forceAll(cdp, nodeIds, []).catch(() => void 0);
+    await cdp.send("CSS.disable").catch(() => void 0);
+    await cdp.send("DOM.disable").catch(() => void 0);
+  }
+  return rules;
 }
 
 // src/browser/proxy.ts
@@ -11885,6 +12098,42 @@ X-Mimic-Blocked: ${r.reason}\r
 
 // src/browser/acquire.ts
 var BLOCKED_RESOURCE_TYPES = /* @__PURE__ */ new Set(["media"]);
+var MAX_EXTERNAL_SHEETS = 40;
+var MAX_EXTERNAL_SHEET_BYTES = 2e6;
+var MAX_EXTERNAL_SHEETS_TOTAL_BYTES = 8e6;
+function captureExternalSheets(page) {
+  const pending = [];
+  const sheets = [];
+  let bytes = 0;
+  page.on("response", (response) => {
+    const request = response.request();
+    if (request.resourceType() !== "stylesheet" || response.status() !== 200) return;
+    if (pending.length >= MAX_EXTERNAL_SHEETS) return;
+    let sameOrigin;
+    try {
+      sameOrigin = new URL(response.url()).origin === new URL(page.url()).origin;
+    } catch {
+      return;
+    }
+    if (sameOrigin) return;
+    if (!/\btext\/css\b/i.test(response.headers()["content-type"] ?? "")) return;
+    pending.push(
+      response.body().then((body) => {
+        if (body.length > MAX_EXTERNAL_SHEET_BYTES) return;
+        if (bytes + body.length > MAX_EXTERNAL_SHEETS_TOTAL_BYTES) return;
+        bytes += body.length;
+        const text = body.toString("utf8");
+        for (let r = request; r; r = r.redirectedFrom()) {
+          sheets.push({ href: r.url(), text });
+        }
+      }).catch(() => void 0)
+    );
+  });
+  return async () => {
+    await Promise.all(pending);
+    return sheets;
+  };
+}
 function screenshotName(pageIndex, viewport, scheme) {
   const prefix = pageIndex === 0 ? "" : `page-${pageIndex + 1}-`;
   const suffix = scheme === "dark" ? "-dark" : "";
@@ -12002,6 +12251,7 @@ async function acquire(options) {
           });
           const page = await context.newPage();
           page.on("dialog", (d) => void d.dismiss().catch(() => void 0));
+          const externalSheets = captureExternalSheets(page);
           page.setDefaultTimeout(limits.navigationTimeoutMs);
           const response = await navigate(page, target.url.href, limits, proxy);
           status = response?.status() ?? null;
@@ -12033,9 +12283,17 @@ async function acquire(options) {
             screenshots
           );
           shots.push(shotPath);
-          const data = await runCollector(page, limits, warnings, viewport.name);
-          captures.push({ viewport, colorScheme: "light", screenshot: shotPath, data });
+          const sheets = await externalSheets();
           const isPrimary = viewport === primaryOf(options.viewports);
+          const data = await runCollector(
+            page,
+            limits,
+            warnings,
+            viewport.name,
+            sheets,
+            isPrimary && options.probeStates === true
+          );
+          captures.push({ viewport, colorScheme: "light", screenshot: shotPath, data });
           const wantDark = isPrimary && (options.darkMode === "always" || options.darkMode === "auto" && data.stylesheets.prefersDark);
           const hasClassDark = data.stylesheets.classDarkRules > 0 || data.customProperties.some((p) => p.scope === "class-dark");
           if (isPrimary && options.darkMode === "class") {
@@ -12055,7 +12313,13 @@ async function acquire(options) {
                 "dark",
                 screenshots
               );
-              const darkData = await runCollector(page, limits, warnings, `${viewport.name}-dark`);
+              const darkData = await runCollector(
+                page,
+                limits,
+                warnings,
+                `${viewport.name}-dark`,
+                sheets
+              );
               captures.push({
                 viewport,
                 colorScheme: "dark",
@@ -12077,7 +12341,13 @@ async function acquire(options) {
               "dark",
               screenshots
             );
-            const darkData = await runCollector(page, limits, warnings, `${viewport.name}-dark`);
+            const darkData = await runCollector(
+              page,
+              limits,
+              warnings,
+              `${viewport.name}-dark`,
+              sheets
+            );
             captures.push({ viewport, colorScheme: "dark", screenshot: darkShot, data: darkData });
           }
         } finally {
@@ -12229,9 +12499,6 @@ async function takeScreenshot(page, options, pageIndex, viewport, scheme, screen
   });
   return `screenshots/${name}`;
 }
-async function evaluateIsolated(page, options) {
-  return evaluateInIsolatedWorld(page, `(${collectPage.toString()})(${JSON.stringify(options)})`);
-}
 var ENABLE_DARK_CLASSES = `(() => {
   const root = document.documentElement;
   root.classList.add('dark', 'theme-dark');
@@ -12239,38 +12506,76 @@ var ENABLE_DARK_CLASSES = `(() => {
     root.setAttribute(name, 'dark');
   }
 })()`;
+async function createIsolatedWorld(cdp) {
+  const { frameTree } = await cdp.send("Page.getFrameTree");
+  const { executionContextId } = await cdp.send("Page.createIsolatedWorld", {
+    frameId: frameTree.frame.id,
+    worldName: "mimic-design-collector",
+    grantUniveralAccess: false
+  });
+  return executionContextId;
+}
+async function evaluateIn(cdp, contextId, expression) {
+  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
+    expression,
+    contextId,
+    returnByValue: true,
+    awaitPromise: false
+  });
+  if (exceptionDetails) {
+    throw new MimicError(
+      "NAVIGATION_FAILED",
+      `The collector failed in the page: ${sanitizeText(exceptionDetails.exception?.description ?? exceptionDetails.text, 200)}`
+    );
+  }
+  return result.value;
+}
 async function evaluateInIsolatedWorld(page, expression) {
   const cdp = await page.context().newCDPSession(page);
   try {
-    const { frameTree } = await cdp.send("Page.getFrameTree");
-    const { executionContextId } = await cdp.send("Page.createIsolatedWorld", {
-      frameId: frameTree.frame.id,
-      worldName: "mimic-design-collector",
-      grantUniveralAccess: false
-    });
-    const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
-      expression,
-      contextId: executionContextId,
-      returnByValue: true,
-      awaitPromise: false
-    });
-    if (exceptionDetails) {
-      throw new MimicError(
-        "NAVIGATION_FAILED",
-        `The collector failed in the page: ${sanitizeText(exceptionDetails.exception?.description ?? exceptionDetails.text, 200)}`
-      );
-    }
-    return result.value;
+    return await evaluateIn(cdp, await createIsolatedWorld(cdp), expression);
   } finally {
     await cdp.detach().catch(() => void 0);
   }
 }
-async function runCollector(page, limits, warnings, label) {
-  const result = await evaluateIsolated(page, {
-    maxElements: limits.maxElements,
-    maxStyleRules: limits.maxStyleRules,
-    maxCustomProperties: limits.maxCustomProperties
-  });
+var PROBE_HANDLE = "__mimicDesignProbe";
+async function runCollector(page, limits, warnings, label, externalSheets, probe = false) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const contextId = await createIsolatedWorld(cdp);
+    const options = {
+      maxElements: limits.maxElements,
+      maxStyleRules: limits.maxStyleRules,
+      maxCustomProperties: limits.maxCustomProperties,
+      externalSheets
+    };
+    if (probe) options.exposeElements = PROBE_HANDLE;
+    const result = await evaluateIn(
+      cdp,
+      contextId,
+      `(${collectPage.toString()})(${JSON.stringify(options)})`
+    );
+    const data = validateCapture(result, limits, warnings, label);
+    if (!probe) return data;
+    try {
+      const probed = await probeStates(cdp, contextId, data);
+      if (probed.length === 0) {
+        warnings.push(`${label}: --probe-states found no hover, focus or active style changes.`);
+      }
+      return { ...data, stateRules: [...data.stateRules, ...probed].slice(0, 500) };
+    } catch (error2) {
+      warnings.push(
+        `${label}: state probing failed (${sanitizeText(error2 instanceof Error ? error2.message : String(error2), 160)}).`
+      );
+      return data;
+    } finally {
+      await evaluateIn(cdp, contextId, `delete globalThis.${PROBE_HANDLE}`).catch(() => void 0);
+    }
+  } finally {
+    await cdp.detach().catch(() => void 0);
+  }
+}
+function validateCapture(result, limits, warnings, label) {
   const parsed = CollectorResultSchema.safeParse(result);
   if (!parsed.success) {
     throw new MimicError(
@@ -12637,7 +12942,7 @@ function buildSummary(analysis, manifest, outDir, designMd) {
     `Reference: ${a.reference.urls.join(", ")} | viewports: ${manifest.viewports.map((v) => v.name).join(", ")} | method: ${manifest.acquisition}`
   );
   lines.push(
-    `Elements analysed: ${a.stats.elementsAnalyzed} | stylesheets readable ${a.stats.stylesheetsAccessible}, cross-origin ${a.stats.stylesheetsInaccessible}`
+    `Elements analysed: ${a.stats.elementsAnalyzed} | stylesheets readable ${a.stats.stylesheetsAccessible} (cross-origin recovered ${a.stats.stylesheetsRecovered}), unreadable ${a.stats.stylesheetsInaccessible}`
   );
   lines.push("");
   lines.push("Colors (inferred roles, confidence):");
@@ -13090,6 +13395,7 @@ var ANALYZE_OPTIONS = {
   viewports: { type: "string", default: DEFAULT_VIEWPORTS.join(",") },
   screenshots: { type: "string", default: "viewport" },
   dark: { type: "string", default: "auto" },
+  "probe-states": { type: "boolean", default: false },
   "max-elements": { type: "string" },
   "max-pages": { type: "string" },
   "max-requests": { type: "string" },
@@ -13155,6 +13461,7 @@ function analyzeArgs(argv) {
     ),
     screenshotMode,
     darkMode,
+    probeStates: values["probe-states"],
     limits,
     allowPrivate: values["allow-private"],
     force: values.force,
@@ -13180,6 +13487,7 @@ async function analyzeCommand(argv, print, log) {
     viewports: args.viewports,
     screenshotMode: args.screenshotMode,
     darkMode: args.darkMode,
+    probeStates: args.probeStates,
     limits: args.limits,
     allowPrivate: args.allowPrivate,
     force: args.force,
@@ -13586,6 +13894,8 @@ Run "node mimic.mjs <command> --help" for command options.`,
   --screenshots <mode>     viewport | full | none (default viewport)
   --dark <mode>            auto | always | never | class — extra dark capture (default auto);
                            class toggles a declared .dark / data-theme theme on <html>
+  --probe-states           Measure hover/focus/active styles of buttons, links and inputs by
+                           forcing the pseudo-classes (DevTools); no events, clicks or typing
   --max-elements <n>       Elements per capture (default 1500)
   --max-pages <n>          URLs per run, same origin (default 3, max 10)
   --max-requests <n>       Requests per page load (default 500)
@@ -14210,7 +14520,8 @@ function blendAnalyses(analyses, assignments) {
       elementsAnalyzed: all.reduce((s, a) => s + a.stats.elementsAnalyzed, 0),
       uniqueStyles: all.reduce((s, a) => s + a.stats.uniqueStyles, 0),
       stylesheetsAccessible: all.reduce((s, a) => s + a.stats.stylesheetsAccessible, 0),
-      stylesheetsInaccessible: all.reduce((s, a) => s + a.stats.stylesheetsInaccessible, 0)
+      stylesheetsInaccessible: all.reduce((s, a) => s + a.stats.stylesheetsInaccessible, 0),
+      stylesheetsRecovered: all.reduce((s, a) => s + a.stats.stylesheetsRecovered, 0)
     },
     colors: colors2.colors,
     typography: pick2("typography").typography,
@@ -14999,7 +15310,8 @@ function analyzeScreenshots(inputs) {
       elementsAnalyzed: 0,
       uniqueStyles: 0,
       stylesheetsAccessible: 0,
-      stylesheetsInaccessible: 0
+      stylesheetsInaccessible: 0,
+      stylesheetsRecovered: 0
     },
     colors: { palette, gradients: [], customProperties: [], themeColorMeta: null },
     typography: {
