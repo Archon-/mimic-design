@@ -4591,8 +4591,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       continue;
     }
     if (ctx.external) {
-      const ext2 = ctx.external.registry.get(entry[0])?.id;
-      if (schema !== entry[0] && ext2) {
+      const ext3 = ctx.external.registry.get(entry[0])?.id;
+      if (schema !== entry[0] && ext3) {
         extractToDef(entry);
         continue;
       }
@@ -6840,6 +6840,8 @@ function cssVarName(path) {
       return `--breakpoint-${name}`;
     case "size":
       return `--size-${name}`;
+    case "component":
+      return `--${name}`;
     default:
       return group ? `--${group}-${name}` : null;
   }
@@ -7576,15 +7578,15 @@ function shadcnColors(byPath, scheme, fallbackScheme) {
   return out;
 }
 function radiusRem(byPath) {
-  const px5 = [];
+  const px6 = [];
   for (const [path, t] of byPath) {
     if (!path.startsWith("radius.") || path === "radius.full") continue;
     const v = t.value;
-    if (isObj2(v) && typeof v.value === "number") px5.push(v.unit === "rem" ? v.value * 16 : v.value);
+    if (isObj2(v) && typeof v.value === "number") px6.push(v.unit === "rem" ? v.value * 16 : v.value);
   }
-  if (px5.length === 0) return null;
-  px5.sort((a, b) => a - b);
-  const middle = px5[Math.floor(px5.length / 2)] ?? 0;
+  if (px6.length === 0) return null;
+  px6.sort((a, b) => a - b);
+  const middle = px6[Math.floor(px6.length / 2)] ?? 0;
   return Math.round(middle / 16 * 1e3) / 1e3;
 }
 function bodyFont(byPath) {
@@ -7823,7 +7825,7 @@ function round(n, decimals = 2) {
   return Object.is(r, -0) ? 0 : r;
 }
 
-// src/exporters/design-md.ts
+// src/exporters/component-tokens.ts
 init_version();
 
 // src/exporters/names.ts
@@ -7863,7 +7865,200 @@ function tokenName(value) {
   return cleaned === "" ? "token" : cleaned;
 }
 
+// src/exporters/component-tokens.ts
+var TOKEN_KINDS = /* @__PURE__ */ new Set([
+  "button",
+  "input",
+  "card",
+  "badge",
+  "link",
+  "navigation"
+]);
+function hexOf(css) {
+  if (!css) return null;
+  const c = parseColor(css);
+  if (!c) return null;
+  return c.a < 1 ? `${toHex(c)}${Math.round(c.a * 255).toString(16).padStart(2, "0")}` : toHex(c);
+}
+function semanticHex(analysis, token) {
+  const inf = analysis.inferences.find((i) => i.token === token);
+  if (!inf) return null;
+  const m = /^\{color\.palette\.([^}]+)\}$/.exec(inf.value);
+  if (!m) return hexOf(inf.value);
+  const p = analysis.colors.palette.find((x) => x.name === m[1]);
+  if (!p) return null;
+  const c = parseColor(p.hex);
+  if (!c) return null;
+  return hexOf(
+    `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, ${p.alpha})`
+  );
+}
+function variantNames(analysis, component) {
+  const n = component.variants.length;
+  if (component.kind !== "button") {
+    return component.variants.map((_, i) => i === 0 ? "default" : `variant-${i + 1}`);
+  }
+  const primary = semanticHex(analysis, "color.semantic.primary");
+  const order = [...Array(n).keys()];
+  const p = order.findIndex((i) => {
+    const v = component.variants[i];
+    return v !== void 0 && primary !== null && hexOf(v.style.backgroundColor) === primary;
+  });
+  if (p > 0) order.unshift(...order.splice(p, 1));
+  const names = new Array(n);
+  order.forEach((variantIndex, rank) => {
+    names[variantIndex] = rank === 0 ? "primary" : rank === 1 ? "secondary" : `variant-${rank + 1}`;
+  });
+  return names;
+}
+function namedVariants(analysis, component) {
+  const names = variantNames(analysis, component);
+  const rank = (name) => name === "primary" || name === "default" ? 0 : name === "secondary" ? 1 : Number(name.split("-")[1] ?? 9);
+  return component.variants.map((variant, i) => ({ name: names[i] ?? `variant-${i + 1}`, variant })).sort((a, b) => rank(a.name) - rank(b.name));
+}
+var px = (value) => ({ value: round(value, 2), unit: "px" });
+function ext(e) {
+  const clean = Object.fromEntries(
+    Object.entries(e).filter(([, v]) => v !== void 0)
+  );
+  return { [DTCG_EXTENSION_KEY]: clean };
+}
+function paddingValues(padding2) {
+  if (!padding2) return null;
+  const n = padding2.split(/\s+/).map((p) => Number.parseFloat(p));
+  if (n.some((v) => !Number.isFinite(v))) return null;
+  const [t = 0, r = t, b = t, l = r] = n;
+  return [t, r, b, l];
+}
+var STATE_COLORS = {
+  "background-color": "background",
+  background: "background",
+  color: "foreground",
+  "border-color": "border-color",
+  "outline-color": "outline-color"
+};
+var STATE_DIMENSIONS = {
+  "outline-width": "outline-width",
+  "outline-offset": "outline-offset"
+};
+function stateGroup(state, refs) {
+  const group = {};
+  const meta2 = ext({
+    status: "normalized",
+    confidence: state.source === "probed" ? 1 : 0.8,
+    sources: [state.source === "probed" ? "probed-state" : "stylesheet"]
+  });
+  for (const [prop, raw] of Object.entries(state.declarations)) {
+    const colorName2 = STATE_COLORS[prop];
+    if (colorName2 && !group[colorName2]) {
+      const c = parseColor(raw);
+      if (!c) continue;
+      const value = refs.color(raw);
+      if (value !== null) group[colorName2] = { $type: "color", $value: value, $extensions: meta2 };
+      continue;
+    }
+    const dimName = STATE_DIMENSIONS[prop];
+    const m = /^(-?[\d.]+)px$/.exec(raw.trim());
+    if (dimName && m) {
+      group[dimName] = { $type: "dimension", $value: px(Number(m[1])), $extensions: meta2 };
+    }
+  }
+  return Object.keys(group).length > 0 ? group : null;
+}
+function buildComponentTokens(analysis, refs) {
+  const pxRadii = analysis.shapes.radii.filter((r) => r.px !== null);
+  const radiusNames = sizeNames(pxRadii.length);
+  const radiusRef = /* @__PURE__ */ new Map();
+  pxRadii.forEach(
+    (r, i) => radiusRef.set(`${r.px ?? 0}px`, `{radius.${radiusNames[i] ?? `r-${i + 1}`}}`)
+  );
+  if (analysis.shapes.radii.some((r) => r.value === "full")) radiusRef.set("full", "{radius.full}");
+  const spacingNames = sizeNames(analysis.spacing.scale.length);
+  const spacingRef = /* @__PURE__ */ new Map();
+  analysis.spacing.scale.forEach((s, i) => {
+    spacingRef.set(round(s.value, 2), `{spacing.${spacingNames[i] ?? `step-${i + 1}`}}`);
+  });
+  const shadowNames = sizeNames(analysis.effects.shadows.length);
+  const shadowRef = /* @__PURE__ */ new Map();
+  analysis.effects.shadows.forEach((s, i) => {
+    shadowRef.set(s.css, `{shadow.${shadowNames[i] ?? `level-${i + 1}`}}`);
+  });
+  const weights = new Set(analysis.typography.styles.map((s) => s.fontWeight));
+  const out = {
+    $description: "Per-component token sets measured from component variants. Values reference primitives when they match exactly."
+  };
+  for (const component of analysis.components) {
+    if (!TOKEN_KINDS.has(component.kind)) continue;
+    const kindGroup = {};
+    for (const { name, variant } of namedVariants(analysis, component)) {
+      const s = variant.style;
+      const meta2 = ext({
+        status: "normalized",
+        confidence: 1,
+        count: variant.count,
+        sources: ["computed-style"]
+      });
+      const group = {};
+      const color2 = (key2, css) => {
+        const value = refs.color(css);
+        if (value !== null) group[key2] = { $type: "color", $value: value, $extensions: meta2 };
+      };
+      const dim = (key2, value) => {
+        if (value !== null) group[key2] = { $type: "dimension", $value: value, $extensions: meta2 };
+      };
+      const spacing = (value) => spacingRef.get(round(value, 2)) ?? px(value);
+      color2("background", s.backgroundColor);
+      color2("foreground", s.color);
+      color2("border-color", s.borderColor);
+      if (s.borderWidth !== null && s.borderWidth > 0) dim("border-width", px(s.borderWidth));
+      if (s.borderRadius) {
+        const ref = radiusRef.get(s.borderRadius);
+        const m = /^([\d.]+)px$/.exec(s.borderRadius);
+        dim("radius", ref ?? (s.borderRadius === "full" ? px(9999) : m ? px(Number(m[1])) : null));
+      }
+      const pad = paddingValues(s.padding);
+      if (pad && pad.some((v) => v > 0)) {
+        const [t, r, b, l] = pad;
+        if (t === b) dim("padding-block", spacing(t));
+        else {
+          dim("padding-top", spacing(t));
+          dim("padding-bottom", spacing(b));
+        }
+        if (r === l) dim("padding-inline", spacing(r));
+        else {
+          dim("padding-right", spacing(r));
+          dim("padding-left", spacing(l));
+        }
+      }
+      const family = s.fontFamily ? refs.family(s.fontFamily) : null;
+      if (family) group["font-family"] = { $type: "fontFamily", $value: family, $extensions: meta2 };
+      if (s.fontSize !== null) dim("font-size", px(s.fontSize));
+      if (s.fontWeight !== null) {
+        group["font-weight"] = {
+          $type: "fontWeight",
+          $value: weights.has(s.fontWeight) ? `{font.weight.${weightName(s.fontWeight)}}` : s.fontWeight,
+          $extensions: meta2
+        };
+      }
+      if (s.height !== null) dim("height", px(s.height));
+      if (s.boxShadow) {
+        const ref = shadowRef.get(s.boxShadow);
+        if (ref) group.shadow = { $type: "shadow", $value: ref, $extensions: meta2 };
+      }
+      for (const state of variant.states ?? []) {
+        const sg = stateGroup(state, refs);
+        const key2 = tokenName(state.state);
+        if (sg && !(key2 in group)) group[key2] = sg;
+      }
+      if (Object.keys(group).length > 0) kindGroup[name] = group;
+    }
+    if (Object.keys(kindGroup).length > 0) out[component.kind] = kindGroup;
+  }
+  return Object.keys(out).length > 1 ? out : null;
+}
+
 // src/exporters/design-md.ts
+init_version();
 var INTERPRET_PLACEHOLDER = "_Interpretation needed:_";
 var DESIGN_SECTIONS = [
   "Overview",
@@ -7909,7 +8104,7 @@ function designHex(css) {
   const hex = toHex(c);
   return c.a < 1 ? `${hex}${Math.round(c.a * 255).toString(16).padStart(2, "0")}` : hex;
 }
-function semanticHex(analysis, token) {
+function semanticHex2(analysis, token) {
   const inf = analysis.inferences.find((i) => i.token === token);
   if (!inf) return null;
   const m = /^\{color\.palette\.([^}]+)\}$/.exec(inf.value);
@@ -7976,26 +8171,20 @@ function componentEntries(analysis, ctx) {
     if (v.height !== null) props.push(["height", `${v.height}px`]);
     return props;
   };
-  const primaryHex = semanticHex(analysis, "color.semantic.primary");
   for (const component of analysis.components) {
     if (!["button", "input", "card", "badge", "link", "navigation"].includes(component.kind))
       continue;
+    const named = namedVariants(analysis, component);
     if (component.kind === "button") {
-      const variants = [...component.variants];
-      const primaryIdx = variants.findIndex(
-        (v2) => designHex(v2.style.backgroundColor) === primaryHex
-      );
-      if (primaryIdx > 0) variants.unshift(...variants.splice(primaryIdx, 1));
-      variants.forEach((v2, i) => {
-        const name = i === 0 ? "button-primary" : i === 1 ? "button-secondary" : `button-variant-${i + 1}`;
-        const props2 = variantProps(v2.style, "button");
-        if (props2.length > 0) out.push([name, props2]);
-      });
+      for (const { name, variant } of named) {
+        const props2 = variantProps(variant.style, "button");
+        if (props2.length > 0) out.push([`button-${name}`, props2]);
+      }
       continue;
     }
-    const v = component.variants[0];
-    if (!v) continue;
-    const props = variantProps(v.style, component.kind);
+    const first = named[0];
+    if (!first) continue;
+    const props = variantProps(first.variant.style, component.kind);
     if (props.length > 0) out.push([component.kind, props]);
   }
   return out;
@@ -8012,7 +8201,7 @@ function buildFrontMatter(analysis) {
   const semantic = /* @__PURE__ */ new Map();
   for (const inf of analysis.inferences.filter((i) => i.token.startsWith("color.semantic."))) {
     const key2 = inf.token.split(".")[2] ?? "";
-    const hex = semanticHex(analysis, inf.token);
+    const hex = semanticHex2(analysis, inf.token);
     if (!key2 || !hex) continue;
     colorEntries.push([key2, hex]);
     semantic.set(key2, hex);
@@ -8085,7 +8274,7 @@ function overview(a) {
     "",
     "**Measured snapshot**",
     "",
-    `- **Palette:** ${a.colors.palette.length} colours (${chromatic} saturated). Background ${code(semanticHex(a, "color.semantic.background") ?? "n/a")}, text ${code(semanticHex(a, "color.semantic.foreground") ?? "n/a")}, primary candidate ${code(semanticHex(a, "color.semantic.primary") ?? "n/a")}${primary ? ` (inferred, confidence ${primary.confidence})` : ""}.`,
+    `- **Palette:** ${a.colors.palette.length} colours (${chromatic} saturated). Background ${code(semanticHex2(a, "color.semantic.background") ?? "n/a")}, text ${code(semanticHex2(a, "color.semantic.foreground") ?? "n/a")}, primary candidate ${code(semanticHex2(a, "color.semantic.primary") ?? "n/a")}${primary ? ` (inferred, confidence ${primary.confidence})` : ""}.`,
     `- **Typography:** ${families}; ${a.typography.styles.length} text styles${a.typography.scale.ratio ? `; scale ratio ≈ ${a.typography.scale.ratio} (confidence ${a.typography.scale.ratioConfidence})` : ""}.`,
     `- **Spacing:** ${a.spacing.baseUnit ? `${a.spacing.baseUnit}px base unit (${pct(a.spacing.baseCoverage)} of values)` : "no consistent base unit"}; density ${a.layout.density.label} (derived).`,
     `- **Shape:** radii ${a.shapes.radii.map((r) => r.value).join(", ") || "none"}; ${a.effects.shadows.length} shadow style(s).`,
@@ -8121,7 +8310,7 @@ function colors(a) {
       const name = i.token.split(".")[2] ?? "";
       const palette = /^\{color\.palette\.([^}]+)\}$/.exec(i.value)?.[1];
       out.push(
-        `| ${name} | ${code(semanticHex(a, i.token) ?? i.value)}${palette ? ` (${palette})` : ""} | ${i.confidence} | ${cell(i.rationale)} |`
+        `| ${name} | ${code(semanticHex2(a, i.token) ?? i.value)}${palette ? ` (${palette})` : ""} | ${i.confidence} | ${cell(i.rationale)} |`
       );
     }
     out.push("");
@@ -8392,6 +8581,12 @@ var COMPONENT_TITLES = {
   table: "Tables",
   dialog: "Dialogs"
 };
+function stateLine(s, indent = "") {
+  return `${indent}- \`:${s.state}\`${s.source === "probed" ? " _(measured)_" : ""} → ${Object.entries(
+    s.declarations
+  ).map(([k, v]) => code(`${k}: ${v}`)).join(", ")}`;
+}
+var TOKEN_KINDS2 = /* @__PURE__ */ new Set(["button", "input", "card", "badge", "link", "navigation"]);
 function components(a) {
   const out = ["## Components", ""];
   if (a.components.length === 0) out.push("No components were detected.");
@@ -8402,12 +8597,22 @@ function components(a) {
       `_Detection: ${c.detection}_`,
       ""
     );
-    c.variants.forEach((v, i) => out.push(`- **Variant ${i + 1}:** ${variantLine(v)}`));
-    for (const s of c.states.slice(0, 4)) {
+    const tokens = TOKEN_KINDS2.has(c.kind);
+    for (const { name, variant } of namedVariants(a, c)) {
+      const label = tokens ? `\`${c.kind}.${name}\`` : name;
+      out.push(`- **${label}:** ${variantLine(variant)}`);
+      for (const s of (variant.states ?? []).slice(0, 4)) out.push(stateLine(s, "  "));
+    }
+    const listed = new Set(
+      c.variants.flatMap((v) => (v.states ?? []).map((s) => JSON.stringify(s)))
+    );
+    for (const s of c.states.filter((x) => !listed.has(JSON.stringify(x))).slice(0, 4)) {
+      out.push(stateLine(s));
+    }
+    if (tokens) {
       out.push(
-        `- \`:${s.state}\`${s.source === "probed" ? " _(measured)_" : ""} → ${Object.entries(
-          s.declarations
-        ).map(([k, v]) => code(`${k}: ${v}`)).join(", ")}`
+        "",
+        `Token set: \`component.${c.kind}.<variant>.*\` in tokens.json, \`--${c.kind}-<variant>-*\` in tokens.css.`
       );
     }
     out.push("");
@@ -8437,7 +8642,7 @@ function dosAndDonts(a) {
     seeds.push(`- **Don't** introduce corner radii outside ${radii.join(", ")}.`);
   if (a.effects.shadows.length === 0)
     seeds.push("- **Don't** add drop shadows; the reference is flat.");
-  const primary = semanticHex(a, "color.semantic.primary");
+  const primary = semanticHex2(a, "color.semantic.primary");
   if (primary)
     seeds.push(
       `- **Do** reserve ${code(primary)} for primary actions and key emphasis (confirm the role first).`
@@ -8760,7 +8965,7 @@ var STYLE_DEFAULTS = {
 function get(e, prop) {
   return e.style[prop] ?? STYLE_DEFAULTS[prop] ?? "";
 }
-function px(e, prop) {
+function px2(e, prop) {
   return parsePx(get(e, prop));
 }
 function color(e, prop) {
@@ -8814,7 +9019,7 @@ function maxRadius(e) {
   return { value: pct2 ?? corners[0] ?? "0px", px: null };
 }
 function padding(e) {
-  return ["top", "right", "bottom", "left"].map((s) => px(e, `padding-${s}`) ?? 0);
+  return ["top", "right", "bottom", "left"].map((s) => px2(e, `padding-${s}`) ?? 0);
 }
 function paddingShorthand([t, r, b, l]) {
   if (t === b && r === l) return t === r ? `${t}px` : `${t}px ${r}px`;
@@ -9157,7 +9362,7 @@ function isCard(e, all) {
 function isBadge(e, all) {
   if (!["text", "container", "list-item", "label", "link"].includes(e.el.k)) return false;
   if (e.el.tl < 1 || e.el.tl > 24 || e.el.h > 32 || e.el.w > 200 || e.el.c > 2) return false;
-  const size = px(e, "font-size") ?? 16;
+  const size = px2(e, "font-size") ?? 16;
   if (size > 14) return false;
   const surfaced = paintsSurface(e, all) || hasUniformBorder(e);
   return surfaced && radiusValue(e) !== null && !/^block$/.test(get(e, "display"));
@@ -9195,7 +9400,7 @@ function variantStyle(e, kind) {
     borderRadius: r ? r.value : null,
     padding: paddingShorthand(padding(e)),
     fontFamily: withText ? primaryFamily(get(e, "font-family")).slice(0, 64) : null,
-    fontSize: withText ? px(e, "font-size") : null,
+    fontSize: withText ? px2(e, "font-size") : null,
     fontWeight: withText ? fontWeight(e) : null,
     textTransform: withText && get(e, "text-transform") !== "none" ? get(e, "text-transform") : null,
     letterSpacing: withText ? letterSpacing(e) : null,
@@ -9206,8 +9411,8 @@ function variantStyle(e, kind) {
   };
 }
 function letterSpacing(e) {
-  const ls = px(e, "letter-spacing");
-  const size = px(e, "font-size");
+  const ls = px2(e, "letter-spacing");
+  const size = px2(e, "font-size");
   if (ls === null || size === null || size === 0 || ls === 0) return null;
   return round(ls / size, 3);
 }
@@ -9270,48 +9475,57 @@ function classifyComponents(elements) {
   }
   return groups;
 }
+function preferProbed(states) {
+  const probed = new Set(states.filter((s) => s.source === "probed").map((s) => s.state));
+  return states.filter((s) => s.source === "probed" || !probed.has(s.state)).sort((a, b) => (a.source === "probed" ? 0 : 1) - (b.source === "probed" ? 0 : 1));
+}
 function extractComponents(groups, captures) {
   const components2 = [];
   for (const [kind, members2] of groups) {
     const variants = /* @__PURE__ */ new Map();
+    const variantOf = /* @__PURE__ */ new Map();
     for (const e of members2) {
       const style = variantStyle(e, kind);
       const key2 = JSON.stringify(style);
-      const v = variants.get(key2) ?? { style, count: 0 };
+      const v = variants.get(key2) ?? { style, count: 0, states: /* @__PURE__ */ new Map() };
       v.count++;
       variants.set(key2, v);
+      variantOf.set(memberKey(e), key2);
     }
     const ranked = [...variants.values()].sort((a, b) => b.count - a.count);
     if (kind === "card" && (ranked[0]?.count ?? 0) < 2) continue;
     const kept = ranked.filter((v, i) => i === 0 || v.count >= 2 || SINGLE_USE_VARIANTS.has(kind)).slice(0, MAX_VARIANTS);
-    const memberKeys = new Set(members2.map(memberKey));
     const states = /* @__PURE__ */ new Map();
     captures.forEach((c) => {
       const page = members2.find((m) => m.capture === c)?.page;
       if (page === void 0) return;
       for (const rule of c.data.stateRules) {
-        const applies = rule.elements.some(
-          (idx) => memberKeys.has(`${page}:${c.viewport.name}:${c.colorScheme}:${idx}`)
-        );
-        if (!applies) continue;
+        const matched = rule.elements.map((idx) => variantOf.get(`${page}:${c.viewport.name}:${c.colorScheme}:${idx}`)).filter((k) => k !== void 0);
+        if (matched.length === 0) continue;
         const declarations = Object.fromEntries(
           Object.entries(rule.declarations).map(([k, v]) => [k, sanitizeCssValue(v, 160)])
         );
         const source = rule.source ?? "stylesheet";
         const key2 = `${source}|${rule.state}|${JSON.stringify(declarations)}`;
-        if (!states.has(key2)) states.set(key2, { state: rule.state, declarations, source });
+        const state = { state: rule.state, declarations, source };
+        if (!states.has(key2)) states.set(key2, state);
+        for (const variantKey of new Set(matched)) {
+          const v = variants.get(variantKey);
+          if (v && !v.states.has(key2)) v.states.set(key2, state);
+        }
       }
     });
-    const probedStates = new Set(
-      [...states.values()].filter((s) => s.source === "probed").map((s) => s.state)
-    );
-    const keptStates = [...states.values()].filter((s) => s.source === "probed" || !probedStates.has(s.state)).sort((a, b) => (a.source === "probed" ? 0 : 1) - (b.source === "probed" ? 0 : 1));
     components2.push({
       kind,
       count: members2.length,
       detection: DETECTION[kind],
-      variants: kept.map((v) => ({ count: v.count, style: v.style })),
-      states: keptStates.slice(0, 6)
+      variants: kept.map((v) => {
+        const variant = { count: v.count, style: v.style };
+        const own2 = preferProbed([...v.states.values()]).slice(0, 4);
+        if (own2.length > 0) variant.states = own2;
+        return variant;
+      }),
+      states: preferProbed([...states.values()]).slice(0, 6)
     });
   }
   const order = Object.keys(DETECTION);
@@ -9365,11 +9579,11 @@ function extractLayout(elements, captures, bodyLineHeight) {
     if (d.includes("flex")) justify.add(get(e, "justify-content"));
     if (e.el.tl > 0) textAlign.add(get(e, "text-align"), e.el.tl);
     if (["button", "input", "container", "section", "list-item"].includes(e.el.k)) {
-      const p = Math.max(px(e, "padding-left") ?? 0, px(e, "padding-top") ?? 0);
+      const p = Math.max(px2(e, "padding-left") ?? 0, px2(e, "padding-top") ?? 0);
       if (p > 0) paddings.push(p);
     }
     if (/flex|grid/.test(d)) {
-      const g = Math.max(px(e, "row-gap") ?? 0, px(e, "column-gap") ?? 0);
+      const g = Math.max(px2(e, "row-gap") ?? 0, px2(e, "column-gap") ?? 0);
       if (g > 0) gaps.push(g);
     }
   }
@@ -9411,7 +9625,7 @@ function summarizeViewport(capture) {
     const c = new Counter();
     for (const e of elements) {
       if (e.el.tl > 0 && filter(e)) {
-        const s = px(e, "font-size");
+        const s = px2(e, "font-size");
         if (s !== null) c.add(s, e.el.tl);
       }
     }
@@ -9605,21 +9819,21 @@ function extractSpacing(elements) {
   const gaps = [];
   for (const e of elements) {
     for (const side of ["top", "right", "bottom", "left"]) {
-      const p = px(e, `padding-${side}`);
+      const p = px2(e, `padding-${side}`);
       if (p !== null && p > 0) paddings.push(p);
     }
-    const ml = px(e, "margin-left") ?? 0;
-    const mr = px(e, "margin-right") ?? 0;
+    const ml = px2(e, "margin-left") ?? 0;
+    const mr = px2(e, "margin-right") ?? 0;
     const centered2 = ml > 32 && Math.abs(ml - mr) <= 1;
     for (const side of ["top", "right", "bottom", "left"]) {
       if (centered2 && (side === "left" || side === "right")) continue;
-      const m = px(e, `margin-${side}`);
+      const m = px2(e, `margin-${side}`);
       if (m !== null && m > 0 && m <= 400) margins.push(m);
     }
     const display = get(e, "display");
     if (/flex|grid/.test(display)) {
       for (const prop of ["row-gap", "column-gap"]) {
-        const g = px(e, prop);
+        const g = px2(e, prop);
         if (g !== null && g > 0) gaps.push(g);
       }
     }
@@ -9987,6 +10201,12 @@ var ValueCountSchema = object({
   value: string2(),
   count: number2().int().min(0)
 });
+var ComponentStateSchema = object({
+  state: string2(),
+  declarations: record(string2(), string2()),
+  /** `probed`: measured with `--probe-states`; otherwise read from a stylesheet rule. */
+  source: _enum(["stylesheet", "probed"]).optional()
+});
 var ComponentVariantSchema = object({
   count: number2().int().min(1),
   style: object({
@@ -10005,7 +10225,9 @@ var ComponentVariantSchema = object({
     boxShadow: string2().nullable(),
     backgroundImage: string2().nullable(),
     transition: string2().nullable()
-  })
+  }),
+  /** States whose rule (or probe) matched elements with this variant's style. */
+  states: array(ComponentStateSchema).optional()
 });
 var COMPONENT_KINDS = [
   "button",
@@ -10024,14 +10246,7 @@ var ComponentSchema = object({
   count: number2().int().min(0),
   detection: string2(),
   variants: array(ComponentVariantSchema),
-  states: array(
-    object({
-      state: string2(),
-      declarations: record(string2(), string2()),
-      /** `probed`: measured with `--probe-states`; otherwise read from a stylesheet rule. */
-      source: _enum(["stylesheet", "probed"]).optional()
-    })
-  )
+  states: array(ComponentStateSchema)
 });
 var InferenceSchema = object({
   /** Dot path of the semantic token, e.g. `color.semantic.primary`. */
@@ -10458,7 +10673,7 @@ function accessibility(elements, captures, bodyStyleSize) {
   let totalText = 0;
   for (const e of elements) {
     if (e.el.tl === 0) continue;
-    const size = px(e, "font-size");
+    const size = px2(e, "font-size");
     if (size !== null) {
       minSize = minSize === null ? size : Math.min(minSize, size);
       totalText += e.el.tl;
@@ -11317,11 +11532,11 @@ function collectPage(options) {
     const add = (kind, value, unit) => {
       const n = Number(value) * (unit === "px" ? 1 : 16);
       if (!Number.isFinite(n) || n <= 0 || n > 1e4) return;
-      const px5 = Math.round(n * 100) / 100;
-      const key2 = `${kind}:${px5}`;
+      const px6 = Math.round(n * 100) / 100;
+      const key2 = `${kind}:${px6}`;
       const entry = breakpointCounts.get(key2);
       if (entry) entry.count++;
-      else breakpointCounts.set(key2, { px: px5, kind, count: 1 });
+      else breakpointCounts.set(key2, { px: px6, kind, count: 1 });
     };
     const lower = text.toLowerCase();
     for (const m of lower.matchAll(/\(\s*(min|max)-width\s*:\s*([\d.]+)(px|em|rem)\s*\)/g)) {
@@ -12618,7 +12833,7 @@ function enforceByteCap(data, maxBytes, warnings, label) {
 
 // src/exporters/dtcg.ts
 init_version();
-function ext(e) {
+function ext2(e) {
   const clean = Object.fromEntries(
     Object.entries(e).filter(([, v]) => v !== void 0)
   );
@@ -12633,7 +12848,7 @@ function colorValue(c) {
   if (c.a < 1) value.alpha = round(c.a, 3);
   return value;
 }
-var px2 = (value) => ({ value: round(value, 2), unit: "px" });
+var px3 = (value) => ({ value: round(value, 2), unit: "px" });
 function familyToken(family) {
   return tokenName(slugify2(family, 32));
 }
@@ -12669,7 +12884,7 @@ function buildTokens(analysis, generatedAt) {
     c.a = p.alpha;
     palette[p.name] = {
       $value: colorValue(c),
-      $extensions: ext({
+      $extensions: ext2({
         status: "normalized",
         confidence: 1,
         count: p.count,
@@ -12693,7 +12908,7 @@ function buildTokens(analysis, generatedAt) {
     const token = {
       $value: value,
       $description: inf.rationale,
-      $extensions: ext({
+      $extensions: ext2({
         status: "inferred",
         confidence: inf.confidence,
         rationale: inf.rationale
@@ -12716,7 +12931,7 @@ function buildTokens(analysis, generatedAt) {
   for (const f of typography2.families) {
     families[familyToken(f.family)] = {
       $value: stackArray(f.stack),
-      $extensions: ext({
+      $extensions: ext2({
         status: "normalized",
         confidence: 1,
         share: f.share,
@@ -12745,13 +12960,13 @@ function buildTokens(analysis, generatedAt) {
     typeTokens[tokenName(role.role)] = {
       $value: {
         fontFamily: families[familyKey] ? `{font.family.${familyKey}}` : stackArray(s.stack),
-        fontSize: px2(s.fontSize),
+        fontSize: px3(s.fontSize),
         fontWeight: s.fontWeight,
-        letterSpacing: px2(round(s.letterSpacing * s.fontSize, 2)),
+        letterSpacing: px3(round(s.letterSpacing * s.fontSize, 2)),
         lineHeight: s.lineHeight ?? 1.2
       },
       $description: role.rationale,
-      $extensions: ext({
+      $extensions: ext2({
         status: role.basis === "measured" ? "normalized" : "inferred",
         confidence: role.confidence,
         count: s.count,
@@ -12766,8 +12981,8 @@ function buildTokens(analysis, generatedAt) {
   const spacingNames = sizeNames(analysis.spacing.scale.length);
   analysis.spacing.scale.forEach((step, i) => {
     spacing[spacingNames[i] ?? `step-${i + 1}`] = {
-      $value: px2(step.value),
-      $extensions: ext({
+      $value: px3(step.value),
+      $extensions: ext2({
         status: "normalized",
         confidence: 1,
         count: step.count,
@@ -12778,9 +12993,9 @@ function buildTokens(analysis, generatedAt) {
   });
   if (analysis.spacing.baseUnit !== null) {
     spacing.base = {
-      $value: px2(analysis.spacing.baseUnit),
+      $value: px3(analysis.spacing.baseUnit),
       $description: `Detected base unit (${Math.round(analysis.spacing.baseCoverage * 100)}% of spacing values are multiples).`,
-      $extensions: ext({ status: "inferred", confidence: analysis.spacing.baseCoverage })
+      $extensions: ext2({ status: "inferred", confidence: analysis.spacing.baseCoverage })
     };
   }
   tokens.spacing = spacing;
@@ -12789,8 +13004,8 @@ function buildTokens(analysis, generatedAt) {
   const radiusNames = sizeNames(pxRadii.length);
   pxRadii.forEach((r, i) => {
     radius[radiusNames[i] ?? `r-${i + 1}`] = {
-      $value: px2(r.px ?? 0),
-      $extensions: ext({
+      $value: px3(r.px ?? 0),
+      $extensions: ext2({
         status: "normalized",
         confidence: 1,
         count: r.count,
@@ -12802,9 +13017,9 @@ function buildTokens(analysis, generatedAt) {
   const full = analysis.shapes.radii.find((r) => r.value === "full");
   if (full) {
     radius.full = {
-      $value: px2(9999),
+      $value: px3(9999),
       $description: "Pill / circle radius.",
-      $extensions: ext({
+      $extensions: ext2({
         status: "normalized",
         confidence: 1,
         count: full.count,
@@ -12818,7 +13033,7 @@ function buildTokens(analysis, generatedAt) {
     border[i === 0 ? "default" : `variant-${i + 1}`] = {
       $value: {
         color: colorRef(analysis, b.color) ?? b.color,
-        width: px2(b.width),
+        width: px3(b.width),
         style: [
           "solid",
           "dashed",
@@ -12830,7 +13045,7 @@ function buildTokens(analysis, generatedAt) {
           "inset"
         ].includes(b.style) ? b.style : "solid"
       },
-      $extensions: ext({ status: "normalized", confidence: 1, count: b.count, share: b.share })
+      $extensions: ext2({ status: "normalized", confidence: 1, count: b.count, share: b.share })
     };
   });
   if (Object.keys(border).length > 1) tokens.border = border;
@@ -12842,15 +13057,15 @@ function buildTokens(analysis, generatedAt) {
         const c = parseColor(l.color) ?? { r: 0, g: 0, b: 0, a: 1 };
         const layer = {
           color: colorValue(c),
-          offsetX: px2(l.offsetX),
-          offsetY: px2(l.offsetY),
-          blur: px2(l.blur),
-          spread: px2(l.spread)
+          offsetX: px3(l.offsetX),
+          offsetY: px3(l.offsetY),
+          blur: px3(l.blur),
+          spread: px3(l.spread)
         };
         if (l.inset) layer.inset = true;
         return layer;
       }),
-      $extensions: ext({
+      $extensions: ext2({
         status: "normalized",
         confidence: 1,
         count: s.count,
@@ -12860,6 +13075,14 @@ function buildTokens(analysis, generatedAt) {
     };
   });
   if (Object.keys(shadow).length > 1) tokens.shadow = shadow;
+  const component = buildComponentTokens(analysis, {
+    color: (css) => colorRef(analysis, css),
+    family: (name) => {
+      const key2 = familyToken(name);
+      return families[key2] ? `{font.family.${key2}}` : null;
+    }
+  });
+  if (component) tokens.component = component;
   const durations = analysis.motion.durations.slice(0, 7);
   if (durations.length > 0) {
     const names = durationNames(durations.length);
@@ -12867,7 +13090,7 @@ function buildTokens(analysis, generatedAt) {
     durations.forEach((d, i) => {
       duration2[names[i] ?? `d-${i + 1}`] = {
         $value: { value: d.ms, unit: "ms" },
-        $extensions: ext({ status: "normalized", confidence: 1, count: d.count })
+        $extensions: ext2({ status: "normalized", confidence: 1, count: d.count })
       };
     });
     tokens.duration = duration2;
@@ -12888,7 +13111,7 @@ function buildTokens(analysis, generatedAt) {
       if (easing[name]) continue;
       easing[name] = {
         $value: e.cubicBezier ?? [0, 0, 1, 1],
-        $extensions: ext({ status: "normalized", confidence: 1, count: e.count })
+        $extensions: ext2({ status: "normalized", confidence: 1, count: e.count })
       };
     }
     tokens.easing = easing;
@@ -12900,8 +13123,8 @@ function buildTokens(analysis, generatedAt) {
     widths.forEach((w, i) => {
       const kinds = analysis.layout.breakpoints.filter((b) => b.px === w).map((b) => `${b.kind}-width`);
       breakpoint[names[i] ?? `bp-${w}`] = {
-        $value: px2(w),
-        $extensions: ext({
+        $value: px3(w),
+        $extensions: ext2({
           status: "normalized",
           confidence: 1,
           sources: ["stylesheet"],
@@ -12916,9 +13139,9 @@ function buildTokens(analysis, generatedAt) {
     const size = { $type: "dimension" };
     containers.forEach((c, i) => {
       size[i === 0 ? "container" : `container-${Math.round(c.px)}`] = {
-        $value: px2(c.px),
+        $value: px3(c.px),
         $description: i === 0 ? "Most common centred content container max-width." : "Additional container max-width.",
-        $extensions: ext({ status: "normalized", confidence: 1, count: c.count })
+        $extensions: ext2({ status: "normalized", confidence: 1, count: c.count })
       };
     });
     tokens.size = size;
@@ -12927,7 +13150,7 @@ function buildTokens(analysis, generatedAt) {
 }
 
 // src/exporters/summary.ts
-function hexOf(analysis, token) {
+function hexOf2(analysis, token) {
   const inf = analysis.inferences.find((i) => i.token === token);
   if (!inf) return "n/a";
   const m = /^\{color\.palette\.([^}]+)\}$/.exec(inf.value);
@@ -12947,7 +13170,7 @@ function buildSummary(analysis, manifest, outDir, designMd) {
   lines.push("");
   lines.push("Colors (inferred roles, confidence):");
   lines.push(
-    `  background ${hexOf(a, "color.semantic.background")} · foreground ${hexOf(a, "color.semantic.foreground")} · primary ${hexOf(a, "color.semantic.primary")}`
+    `  background ${hexOf2(a, "color.semantic.background")} · foreground ${hexOf2(a, "color.semantic.foreground")} · primary ${hexOf2(a, "color.semantic.primary")}`
   );
   lines.push(
     `  palette: ${a.colors.palette.slice(0, 10).map((p) => `${p.name} ${p.hex}`).join(", ")}${a.colors.palette.length > 10 ? ` … (+${a.colors.palette.length - 10})` : ""}`
@@ -14008,7 +14231,7 @@ var FULL_RADIUS = 9999;
 function unique(values) {
   return [...new Set(values)];
 }
-function px3(value) {
+function px4(value) {
   if (typeof value === "number") return value;
   if (typeof value !== "string") return null;
   const m = /^(-?\d*\.?\d+)\s*(px|rem|em)?$/.exec(value.trim());
@@ -14016,7 +14239,7 @@ function px3(value) {
   const n = Number(m[1]);
   return m[2] === "rem" || m[2] === "em" ? n * 16 : n;
 }
-function hexOf2(value) {
+function hexOf3(value) {
   const parsed = typeof value === "string" ? parseColor(value) : null;
   return parsed ? toHex(parsed) : null;
 }
@@ -14041,11 +14264,11 @@ function dimension2(value) {
     const v = value;
     return typeof v.value === "number" ? v.value * (v.unit === "rem" ? 16 : 1) : null;
   }
-  return px3(value);
+  return px4(value);
 }
 function dtcgColorHex(value) {
   const v = value;
-  if (typeof v.hex === "string") return hexOf2(v.hex);
+  if (typeof v.hex === "string") return hexOf3(v.hex);
   if (v.colorSpace === "srgb" && Array.isArray(v.components) && v.components.length === 3) {
     const [r, g, b] = v.components;
     if ([r, g, b].every((n) => typeof n === "number" && n >= 0 && n <= 1)) {
@@ -14139,7 +14362,7 @@ function systemFromDesignMd(markdown, source) {
   const data = parseFrontMatter(fm[1] ?? "");
   const colors2 = [];
   for (const value of Object.values(asMap(data.colors))) {
-    const hex = hexOf2(value);
+    const hex = hexOf3(value);
     if (hex) colors2.push(hex);
   }
   const families = [];
@@ -14148,20 +14371,20 @@ function systemFromDesignMd(markdown, source) {
     const s = asMap(style);
     if (typeof s.fontFamily === "string")
       families.push((s.fontFamily.split(",")[0] ?? "").replace(/["']/g, "").trim().toLowerCase());
-    const size = px3(s.fontSize);
+    const size = px4(s.fontSize);
     if (size !== null) sizes.push(size);
   }
   const spacing = [];
   let spacingBase = null;
   for (const [name, value] of Object.entries(asMap(data.spacing))) {
-    const n = px3(value);
+    const n = px4(value);
     if (n === null) continue;
     if (name === "base") spacingBase = n;
     spacing.push(n);
   }
   const radii = [];
   for (const value of Object.values(asMap(data.rounded))) {
-    const n = px3(value);
+    const n = px4(value);
     if (n !== null) radii.push(n >= 999 ? FULL_RADIUS : n);
   }
   return {
@@ -14825,7 +15048,7 @@ function relative2(a, b) {
 function mean(values) {
   return values.length === 0 ? 1 : values.reduce((s, v) => s + v, 0) / values.length;
 }
-var px4 = (n) => `${round3(n, 2)}px`;
+var px5 = (n) => `${round3(n, 2)}px`;
 function compareColors(ref, impl) {
   const tolerance = 0.025;
   const near = (hex, pool) => {
@@ -14902,7 +15125,7 @@ function compareTypography(ref, impl) {
     if (!r) continue;
     if (!i) {
       roleScores.push(0);
-      details.push(`Role ${role.role} (${px4(r.fontSize)}/${r.fontWeight}) has no counterpart.`);
+      details.push(`Role ${role.role} (${px5(r.fontSize)}/${r.fontWeight}) has no counterpart.`);
       continue;
     }
     const score = mean([
@@ -14913,7 +15136,7 @@ function compareTypography(ref, impl) {
     roleScores.push(score);
     if (r.fontSize !== i.fontSize || r.fontWeight !== i.fontWeight) {
       details.push(
-        `${role.role}: reference ${px4(r.fontSize)}/${r.fontWeight}, implementation ${px4(i.fontSize)}/${i.fontWeight}.`
+        `${role.role}: reference ${px5(r.fontSize)}/${r.fontWeight}, implementation ${px5(i.fontSize)}/${i.fontWeight}.`
       );
     }
   }
@@ -14940,12 +15163,12 @@ function compareSpacing(ref, impl) {
     impl.spacing.scale.map((s) => s.value),
     0.5
   );
-  const missing = ref.spacing.scale.filter((s) => !impl.spacing.scale.some((i) => Math.abs(i.value - s.value) <= 0.5)).map((s) => px4(s.value));
+  const missing = ref.spacing.scale.filter((s) => !impl.spacing.scale.some((i) => Math.abs(i.value - s.value) <= 0.5)).map((s) => px5(s.value));
   if (missing.length > 0)
     details.push(
       `Reference spacing values not used by the implementation: ${missing.slice(0, 8).join(", ")}.`
     );
-  const off = impl.spacing.scale.filter((s) => !ref.spacing.scale.some((r) => Math.abs(r.value - s.value) <= 0.5)).map((s) => px4(s.value));
+  const off = impl.spacing.scale.filter((s) => !ref.spacing.scale.some((r) => Math.abs(r.value - s.value) <= 0.5)).map((s) => px5(s.value));
   if (off.length > 0)
     details.push(
       `Implementation spacing values the reference does not use: ${off.slice(0, 8).join(", ")}.`
@@ -14971,7 +15194,7 @@ function compareShapes(ref, impl) {
   const a = radii(ref);
   const b = radii(impl);
   const details = [];
-  const fmt = (n) => n === 9999 ? "full" : px4(n);
+  const fmt = (n) => n === 9999 ? "full" : px5(n);
   const missing = a.filter((x) => !b.some((y) => Math.abs(x - y) <= 0.5));
   const extra = b.filter((x) => !a.some((y) => Math.abs(x - y) <= 0.5));
   if (missing.length > 0)
@@ -14993,7 +15216,7 @@ function compareLayout(ref, impl) {
   const parts = [];
   if (ca !== null && cb !== null) {
     parts.push(relative2(ca, cb));
-    if (ca !== cb) details.push(`Widest container: reference ${px4(ca)}, implementation ${px4(cb)}.`);
+    if (ca !== cb) details.push(`Widest container: reference ${px5(ca)}, implementation ${px5(cb)}.`);
   }
   const bpA = ref.layout.breakpoints.map((b) => b.px);
   const bpB = impl.layout.breakpoints.map((b) => b.px);

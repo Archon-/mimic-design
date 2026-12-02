@@ -15,6 +15,15 @@ All notable changes to this project are documented here. The format follows
 - `analyze --probe-states`: measures hover, focus-visible and active styles of buttons, links and
   inputs by forcing pseudo-classes through DevTools (no events are dispatched). Measured states
   are marked `source: "probed"` and _(measured)_ in DESIGN.md.
+- Per-component token sets: `component.<kind>.<variant>.*` in tokens.json for buttons, inputs,
+  cards, badges, links and navigation (colours, border, radius, padding, type, height, shadow and
+  per-state values), referencing primitives where they match, and `--<kind>-<variant>-*` in
+  tokens.css. Component variants in `analysis.json` gain `states`.
+
+### Changed
+
+- DESIGN.md labels component variants with the token-set names (`button.primary`) and lists
+  states under the variant they apply to.
 
 ## [0.3.0] - 2026-11-29
 

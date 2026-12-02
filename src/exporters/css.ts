@@ -48,6 +48,9 @@ export function cssVarName(path: string): string | null {
       return `--breakpoint-${name}`;
     case 'size':
       return `--size-${name}`;
+    case 'component':
+      // component.button.primary.background → --button-primary-background
+      return `--${name}`;
     default:
       return group ? `--${group}-${name}` : null;
   }

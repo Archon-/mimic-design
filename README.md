@@ -118,7 +118,7 @@ The [basic-fixture example](examples/basic-fixture) has a complete run: the gene
 | Typography roles (h1 to h6, body, label, code), scale ratio, monospace and web font detection                                                | ✅ Implemented           |
 | Spacing base unit and scale, radii, borders, shadows, gradients, filters, motion                                                             | ✅ Implemented           |
 | Layout: containers, grid columns, breakpoints, density, comparison across viewports                                                          | ✅ Implemented           |
-| Components: buttons, inputs, cards, navigation, header, footer, badges, links, tables, dialogs                                               | ✅ Implemented           |
+| Components: buttons, inputs, cards, navigation, header, footer, badges, links, tables, dialogs, with per-variant token sets                  | ✅ Implemented           |
 | Light and dark: rendered `prefers-color-scheme` themes, declared `.dark` class themes, and class themes rendered on request (`--dark class`) | ✅ Implemented           |
 | Accessibility signals: WCAG contrast, small text, focus rules, reduced motion                                                                | ✅ Implemented           |
 | Exports: DTCG `tokens.json`, `tokens.css`, design.md-format `DESIGN.md`, guarded copy into your project                                      | ✅ Implemented           |
@@ -248,7 +248,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
-Next up: component-level token sets, better semantic inference, and a tagged release. The full backlog is in
+Next up: better semantic inference and a tagged release. The full backlog is in
 [TASKS.md](TASKS.md).
 
 ## 📚 Documentation

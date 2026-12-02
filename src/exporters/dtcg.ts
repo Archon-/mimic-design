@@ -4,6 +4,7 @@ import { parseColor, type Rgba } from '../utils/color.ts';
 import { slugify } from '../utils/sanitize.ts';
 import { round } from '../utils/units.ts';
 import { DTCG_EXTENSION_KEY, SCHEMA_VERSION, TOOL_NAME, TOOL_VERSION } from '../version.ts';
+import { buildComponentTokens } from './component-tokens.ts';
 import { breakpointNames, durationNames, sizeNames, tokenName, weightName } from './names.ts';
 
 /**
@@ -288,6 +289,16 @@ export function buildTokens(analysis: Analysis, generatedAt: string): Group {
     };
   });
   if (Object.keys(shadow).length > 1) tokens.shadow = shadow;
+
+  // Components ----------------------------------------------------------------------------------
+  const component = buildComponentTokens(analysis, {
+    color: (css) => colorRef(analysis, css),
+    family: (name) => {
+      const key = familyToken(name);
+      return families[key] ? `{font.family.${key}}` : null;
+    },
+  });
+  if (component) tokens.component = component;
 
   // Motion --------------------------------------------------------------------------------------
   const durations = analysis.motion.durations.slice(0, 7);

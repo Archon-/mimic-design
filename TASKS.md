@@ -89,7 +89,8 @@ Legend: **AC** = acceptance criteria.
 - [x] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
   - AC: never clicks, types or submits; documented safety rules.
   - Done without a new fetch: the bodies of stylesheet responses the browser already loaded through the proxy are parsed in a detached `CSSStyleSheet` (40 sheets / 2 MB each / 8 MB per load). Bundled runtime only; URLs and text are never stored.
-- [ ] Component-level extraction (per-component token sets and HTML-free specs).
+- [x] Component-level extraction (per-component token sets and HTML-free specs).
+  - Done as `component.<kind>.<variant>.*` in tokens.json (references to primitives where values match, per-variant states) and `--<kind>-<variant>-*` in tokens.css. Variant names (button primary/secondary by the inferred primary colour) are shared with DESIGN.md. States are attached to the variants whose elements they matched.
 - [ ] Better semantic inference (role voting across pages, text/background pairs, brand colour from logo area without copying the logo).
 
 ## Phase 4 — Framework integrations

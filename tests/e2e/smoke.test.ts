@@ -175,6 +175,16 @@ describe('mimic.mjs end to end', () => {
     expect(r.stderr).toMatch(/OUTPUT_EXISTS/);
   });
 
+  it('writes per-component token sets', async () => {
+    const tokens = JSON.parse(await readFile(join(out, 'tokens.json'), 'utf8')) as Record<
+      string,
+      any
+    >;
+    expect(tokens.component.button.primary.background.$value).toBe('{color.palette.blue-600}');
+    const css = await readFile(join(out, 'tokens.css'), 'utf8');
+    expect(css).toContain('--button-primary-background: var(--color-blue-600);');
+  });
+
   it('regenerates tokens.css from an edited tokens.json', async () => {
     const tokensPath = join(out, 'tokens.json');
     const tokens = JSON.parse(await readFile(tokensPath, 'utf8')) as Record<string, any>;
