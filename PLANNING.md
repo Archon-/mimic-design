@@ -125,7 +125,8 @@ src/
 
 1. **Validate input** — URL scheme (`http`/`https` only), no embedded credentials, DNS
    resolution, address class (see Security). Same-origin check for multi-page runs.
-2. **Launch** a local policy proxy and headless Chromium routed through it, with a fresh, isolated context per viewport (no cookies, service
+2. **Launch** a local policy proxy and Chromium (new headless mode, not the headless shell, which
+   hovers the top-left element on Linux) routed through it, with a fresh, isolated context per viewport (no cookies, service
    workers blocked, downloads refused, request filter installed).
 3. **Navigate** with a navigation timeout, wait for `load`, a bounded `networkidle`, and
    `document.fonts.ready`. Validate the redirect chain and final URL.

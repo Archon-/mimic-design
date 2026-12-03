@@ -32,6 +32,12 @@ All notable changes to this project are documented here. The format follows
 - DESIGN.md labels component variants with the token-set names (`button.primary`) and lists
   states under the variant they apply to.
 
+### Fixed
+
+- Pages are loaded in full Chromium's new headless mode instead of the headless shell. On Linux
+  the shell sent trusted hover events at (0, 0) after every navigation, so the top-left element
+  (often the logo or a skip link) was measured in its `:hover` state.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

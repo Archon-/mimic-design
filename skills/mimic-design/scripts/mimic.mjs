@@ -12790,6 +12790,11 @@ async function acquire(options) {
   let browser;
   try {
     browser = await pw.chromium.launch({
+      // Full Chromium in new headless mode, not the headless shell: on Linux the shell sends
+      // trusted pointerover/mouseover/mouseenter at (0, 0) after every navigation, so the
+      // top-left element (often the logo or a skip link) was captured in its :hover state.
+      // `playwright install chromium` installs both builds.
+      channel: "chromium",
       headless: true,
       timeout: limits.navigationTimeoutMs,
       proxy: { server: proxy.server, bypass: "<-loopback>" },
