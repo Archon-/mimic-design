@@ -82,22 +82,30 @@ Legend: **AC** = acceptance criteria.
 - [~] Screenshot-only analysis (palette quantisation, layout estimates) when no browser is available.
   - AC: all values labelled `visually-estimated`; works offline.
   - Done in 0.2.0 for colours (`mimic.mjs screenshots`): tokens are `inferred`, confidence ≤ 0.4, noted as visually estimated. Layout, type and spacing estimates are not implemented.
-- [ ] Interaction-state probing (opt-in hover/focus on non-submitting elements).
+- [x] Interaction-state probing (opt-in hover/focus on non-submitting elements).
+  - Done as `analyze --probe-states`: `CSS.forcePseudoState` on up to 24 buttons, links and inputs of the primary viewport (hover, focus-visible, active); changed computed values are stored as `source: "probed"` state rules. No events are dispatched; an integration test uses an event tripwire fixture.
 - [x] Render class-based dark themes (opt-in: toggle `.dark` / `data-theme` on `<html>` in an isolated context) instead of only reporting declarations.
   - Done in 0.2.0 as `analyze --dark class`; integration tests on the class-theme fixture. Only the conventional class and attribute names are toggled.
-- [ ] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
+- [x] Read cross-origin stylesheets through the policy proxy (fetch CSS text server-side) to recover their custom properties, media queries and state rules.
   - AC: never clicks, types or submits; documented safety rules.
-- [ ] Component-level extraction (per-component token sets and HTML-free specs).
-- [ ] Better semantic inference (role voting across pages, text/background pairs, brand colour from logo area without copying the logo).
+  - Done without a new fetch: the bodies of stylesheet responses the browser already loaded through the proxy are parsed in a detached `CSSStyleSheet` (40 sheets / 2 MB each / 8 MB per load). Bundled runtime only; URLs and text are never stored.
+- [x] Component-level extraction (per-component token sets and HTML-free specs).
+  - Done as `component.<kind>.<variant>.*` in tokens.json (references to primitives where values match, per-variant states) and `--<kind>-<variant>-*` in tokens.css. Variant names (button primary/secondary by the inferred primary colour) are shared with DESIGN.md. States are attached to the variants whose elements they matched.
+- [x] Better semantic inference (role voting across pages, text/background pairs, brand colour from logo area without copying the logo).
+  - Roles are inferred per page and voted (agreement scales confidence). Foreground comes from text on the page background; `surface-foreground` pairs text with the card surface (used for shadcn `card`). `brand` is the dominant saturated colour inside the logo box of the screenshot (located from element boxes; only the colour is kept), or a coloured text wordmark; it backs up and confirms `primary`.
 
 ## Phase 4 — Framework integrations
 
-- [ ] Tailwind CSS v4 `@theme` export.
+- [x] Tailwind CSS v4 `@theme` export.
   - AC: generated CSS compiles with Tailwind 4 in a test project.
-- [ ] shadcn/ui theme export (`--background`, `--primary`, … in OKLCH, `@theme inline` mapping).
-- [ ] Figma-compatible tokens (DTCG import path verified with a Figma plugin or Tokens Studio).
+  - Done in 0.3.0 as `export --tailwind`. Unit tests compile the output with `tailwindcss` 4.3.5 and check the generated utilities.
+- [x] shadcn/ui theme export (`--background`, `--primary`, … in OKLCH, `@theme inline` mapping).
+  - Done in 0.3.0 as `export --shadcn`. Roles the site doesn't show are derived or use shadcn's default and are marked in comments. Not run inside a shadcn project.
+- [~] Figma-compatible tokens (DTCG import path verified with a Figma plugin or Tokens Studio).
+  - Done in 0.3.0 as `export --tokens-studio`: hex and `"16px"` string values, references kept. The structure follows the plugin documentation; it has not been imported into Figma.
 - [ ] Optional Impeccable sidecar (`.impeccable/design.json`) export, only if its schema is stable and the user asks.
-- [ ] Style Dictionary configuration example.
+- [x] Style Dictionary configuration example.
+  - `examples/style-dictionary/config.mjs`, run by hand with Style Dictionary 5.8.0 against a Mimic `tokens.json`. CI does not run it.
 
 - [ ] Motion tokens in DESIGN.md front matter once the design.md linter and Impeccable support a `motion` group.
 

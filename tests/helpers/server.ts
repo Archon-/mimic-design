@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -44,6 +44,19 @@ export async function startFixtureServer(port = 0): Promise<FixtureServer> {
       case '/__slow':
         // Never responds within test timeouts.
         return;
+      case '/__big.css': {
+        // 2.5 MB stylesheet sent in chunks without Content-Length.
+        res.writeHead(200, { 'Content-Type': 'text/css' });
+        const chunk = `.x{color:red}\n`.repeat(10_000);
+        for (let sent = 0; sent < 2_500_000; sent += chunk.length) res.write(chunk);
+        res.end(':root{--big-marker:#123456}');
+        return;
+      }
+      case '/__stalled.css':
+        // Headers and part of the body, then nothing.
+        res.writeHead(200, { 'Content-Type': 'text/css' });
+        res.write(':root{--stalled-marker:#654321}');
+        return;
       default:
         break;
     }
@@ -58,6 +71,12 @@ export async function startFixtureServer(port = 0): Promise<FixtureServer> {
       return;
     }
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    if (extname(file) === '.html') {
+      // A second origin for the same server: 127.0.0.1 and localhost are different origins.
+      const altOrigin = `http://localhost:${(server.address() as AddressInfo).port}`;
+      res.end(readFileSync(file, 'utf8').replaceAll('__ALT_ORIGIN__', altOrigin));
+      return;
+    }
     createReadStream(file).pipe(res);
   });
   await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));

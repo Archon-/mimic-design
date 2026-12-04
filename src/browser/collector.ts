@@ -23,6 +23,8 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
   const maxElements = options?.maxElements ?? 1500;
   const maxStyleRules = options?.maxStyleRules ?? 25000;
   const maxCustomProperties = options?.maxCustomProperties ?? 400;
+  const externalSheets = new Map<string, string>();
+  for (const sheet of options?.externalSheets ?? []) externalSheets.set(sheet.href, sheet.text);
   const MAX_WALK = 40000;
 
   const doc = document;
@@ -447,6 +449,12 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
 
   const indexOf = new Map<Element, number>();
   chosen.forEach((c, i) => indexOf.set(c.el, i));
+  if (options?.exposeElements) {
+    // Isolated world only: lets acquisition address captured elements by index.
+    (globalThis as unknown as Record<string, Element[]>)[options.exposeElements] = chosen.map(
+      (c) => c.el,
+    );
+  }
   const elements: ElementRecord[] = chosen.map((c) => {
     let parent: Node | null = c.el.parentNode;
     let p = -1;
@@ -644,6 +652,7 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
   let sheetsTotal = 0;
   let accessible = 0;
   let inaccessible = 0;
+  let recovered = 0;
   let sheetsTruncated = false;
   let mediaPrefersDark = false;
   let classDarkRules = 0;
@@ -756,15 +765,20 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
       } else if (rule instanceof CSSKeyframesRule) {
         keyframes++;
       } else if (rule instanceof CSSImportRule) {
-        try {
-          const imported = rule.styleSheet;
-          if (imported) {
-            sheetsTotal++;
-            walkRules(imported.cssRules, media, parentSelector);
-            accessible++;
+        const imported = rule.styleSheet;
+        if (imported) {
+          sheetsTotal++;
+          let importedRules: CSSRuleList | null = null;
+          try {
+            importedRules = imported.cssRules;
+          } catch {
+            // Cross-origin: parsed from the downloaded body below.
           }
-        } catch {
-          inaccessible++;
+          if (importedRules) {
+            accessible++;
+            walkRules(importedRules, media, parentSelector);
+          } else if (recover(rule.href, media, parentSelector, 0)) accessible++;
+          else inaccessible++;
         }
       } else if ('cssRules' in rule) {
         // @supports, @layer, @container, @scope and other grouping rules.
@@ -778,17 +792,71 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
     ...Array.from(doc.styleSheets),
     ...(Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []),
   ];
+  /** `@import` targets at the top of a stylesheet's text (resolved), with their media text. */
+  function importsOf(text: string, base: string): { href: string; media: string }[] {
+    const out: { href: string; media: string }[] = [];
+    const re = /@import\s+(?:url\(\s*)?(["']?)([^"')\s]+)\1\s*\)?([^;]*);/gi;
+    for (let m = re.exec(text); m && out.length < 20; m = re.exec(text)) {
+      try {
+        const media = (m[3] ?? '').replace(/\b(?:layer|supports)\([^)]*\)|\blayer\b/gi, '').trim();
+        out.push({ href: new URL(m[2] ?? '', base).href, media });
+      } catch {
+        // Unresolvable URL: counted as unreadable by the caller.
+        out.push({ href: '', media: '' });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Parse the text of a cross-origin sheet the browser already downloaded into a detached
+   * constructable stylesheet (never adopted, so the page is not affected) and walk it. Its
+   * `@import` rules are dropped by `replaceSync`, so they are followed through their own
+   * downloaded bodies; an import that cannot be read counts as an unreadable sheet. Returns
+   * `false` when the sheet itself has no downloaded body.
+   */
+  function recover(
+    href: string | null,
+    media: string,
+    parentSelector: string | null,
+    depth: number,
+  ): boolean {
+    if (!href) return false;
+    const text = externalSheets.get(href);
+    if (text === undefined) return false;
+    let rules: CSSRuleList;
+    try {
+      const detached = new CSSStyleSheet();
+      detached.replaceSync(text);
+      rules = detached.cssRules;
+    } catch {
+      return false;
+    }
+    recovered++;
+    for (const imp of importsOf(text, href)) {
+      sheetsTotal++;
+      const nested = imp.media ? `${media} ${imp.media}` : media;
+      if (imp.media) recordMedia(imp.media);
+      if (depth < 4 && recover(imp.href, nested, parentSelector, depth + 1)) accessible++;
+      else inaccessible++;
+    }
+    walkRules(rules, media, parentSelector);
+    return true;
+  }
+
   for (const sheet of sheets) {
     sheetsTotal++;
-    let rules: CSSRuleList;
+    let rules: CSSRuleList | null = null;
     try {
       rules = sheet.cssRules;
     } catch {
-      inaccessible++;
-      continue;
+      // Cross-origin: parsed from the downloaded body below.
     }
-    accessible++;
-    walkRules(rules, sheet.media.mediaText, null);
+    if (rules) {
+      accessible++;
+      walkRules(rules, sheet.media.mediaText, null);
+    } else if (recover(sheet.href, sheet.media.mediaText, null, 0)) accessible++;
+    else inaccessible++;
   }
 
   // Custom properties: prefer theme-level scopes, then component scopes, up to the cap.
@@ -862,6 +930,7 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
       total: sheetsTotal,
       accessible,
       inaccessible,
+      recovered,
       rulesScanned,
       truncated: sheetsTruncated,
       prefersDark: mediaPrefersDark,

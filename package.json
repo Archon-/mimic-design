@@ -1,6 +1,6 @@
 {
   "name": "mimic-design",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Portable Agent Skill that reverse-engineers the visual design language of websites into implementation-ready design systems.",
   "keywords": [
@@ -70,6 +70,7 @@
     "eslint": "10.16.0",
     "globals": "17.14.0",
     "prettier": "3.10.1",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"

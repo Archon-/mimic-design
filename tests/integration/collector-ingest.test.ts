@@ -45,7 +45,8 @@ async function collectAt(width: number, height: number, file: string): Promise<v
 describe('standalone collector + ingest', () => {
   it('is a single self-contained arrow function', () => {
     expect(collectorSource.startsWith('() => {')).toBe(true);
-    expect(collectorSource).not.toMatch(/\bimport\b|\brequire\(/);
+    // No module imports or requires (CSS `@import` in the stylesheet parser is fine).
+    expect(collectorSource).not.toMatch(/(?<!@)\bimport\b|\brequire\(/);
   });
 
   it('produces valid collector output in a plain page', async () => {

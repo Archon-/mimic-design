@@ -1,9 +1,11 @@
 () => {
-  /* // GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.2.0). // Mimic Design in-page collector. Returns design measurements as JSON; reads no text content, cookies, storage or form values. Run with Playwright MCP browser_evaluate or Chrome DevTools MCP evaluate_script, save the result to a file, then: node mimic.mjs ingest <file>.  */
+  /* // GENERATED FILE — do not edit. Built from src/ by scripts/build-skill.ts (mimic-design 0.3.0). // Mimic Design in-page collector. Returns design measurements as JSON; reads no text content, cookies, storage or form values. Run with Playwright MCP browser_evaluate or Chrome DevTools MCP evaluate_script, save the result to a file, then: node mimic.mjs ingest <file>.  */
   function collectPage(options) {
     const maxElements = options?.maxElements ?? 1500;
     const maxStyleRules = options?.maxStyleRules ?? 25e3;
     const maxCustomProperties = options?.maxCustomProperties ?? 400;
+    const externalSheets = /* @__PURE__ */ new Map();
+    for (const sheet of options?.externalSheets ?? []) externalSheets.set(sheet.href, sheet.text);
     const MAX_WALK = 4e4;
     const doc = document;
     const root = doc.documentElement;
@@ -346,6 +348,11 @@
     const chosen = truncated ? [...candidates].sort((a, b) => b.score - a.score || a.order - b.order).slice(0, maxElements).sort((a, b) => a.order - b.order) : candidates;
     const indexOf = /* @__PURE__ */ new Map();
     chosen.forEach((c, i) => indexOf.set(c.el, i));
+    if (options?.exposeElements) {
+      globalThis[options.exposeElements] = chosen.map(
+        (c) => c.el
+      );
+    }
     const elements = chosen.map((c) => {
       let parent = c.el.parentNode;
       let p = -1;
@@ -515,6 +522,7 @@
     let sheetsTotal = 0;
     let accessible = 0;
     let inaccessible = 0;
+    let recovered = 0;
     let sheetsTruncated = false;
     let mediaPrefersDark = false;
     let classDarkRules = 0;
@@ -618,15 +626,19 @@
         } else if (rule instanceof CSSKeyframesRule) {
           keyframes++;
         } else if (rule instanceof CSSImportRule) {
-          try {
-            const imported = rule.styleSheet;
-            if (imported) {
-              sheetsTotal++;
-              walkRules(imported.cssRules, media, parentSelector);
-              accessible++;
+          const imported = rule.styleSheet;
+          if (imported) {
+            sheetsTotal++;
+            let importedRules = null;
+            try {
+              importedRules = imported.cssRules;
+            } catch {
             }
-          } catch {
-            inaccessible++;
+            if (importedRules) {
+              accessible++;
+              walkRules(importedRules, media, parentSelector);
+            } else if (recover(rule.href, media, parentSelector, 0)) accessible++;
+            else inaccessible++;
           }
         } else if ("cssRules" in rule) {
           const group = rule;
@@ -638,17 +650,54 @@
       ...Array.from(doc.styleSheets),
       ...Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []
     ];
+    function importsOf(text, base) {
+      const out = [];
+      const re = /@import\s+(?:url\(\s*)?(["']?)([^"')\s]+)\1\s*\)?([^;]*);/gi;
+      for (let m = re.exec(text); m && out.length < 20; m = re.exec(text)) {
+        try {
+          const media = (m[3] ?? "").replace(/\b(?:layer|supports)\([^)]*\)|\blayer\b/gi, "").trim();
+          out.push({ href: new URL(m[2] ?? "", base).href, media });
+        } catch {
+          out.push({ href: "", media: "" });
+        }
+      }
+      return out;
+    }
+    function recover(href, media, parentSelector, depth) {
+      if (!href) return false;
+      const text = externalSheets.get(href);
+      if (text === void 0) return false;
+      let rules;
+      try {
+        const detached = new CSSStyleSheet();
+        detached.replaceSync(text);
+        rules = detached.cssRules;
+      } catch {
+        return false;
+      }
+      recovered++;
+      for (const imp of importsOf(text, href)) {
+        sheetsTotal++;
+        const nested = imp.media ? `${media} ${imp.media}` : media;
+        if (imp.media) recordMedia(imp.media);
+        if (depth < 4 && recover(imp.href, nested, parentSelector, depth + 1)) accessible++;
+        else inaccessible++;
+      }
+      walkRules(rules, media, parentSelector);
+      return true;
+    }
     for (const sheet of sheets) {
       sheetsTotal++;
-      let rules;
+      let rules = null;
       try {
         rules = sheet.cssRules;
       } catch {
-        inaccessible++;
-        continue;
       }
-      accessible++;
-      walkRules(rules, sheet.media.mediaText, null);
+      if (rules) {
+        accessible++;
+        walkRules(rules, sheet.media.mediaText, null);
+      } else if (recover(sheet.href, sheet.media.mediaText, null, 0)) accessible++;
+      else inaccessible++;
     }
     const orderedProps = [...props.values()].sort(
       (a, b) => SCOPE_RANK[b.scope] - SCOPE_RANK[a.scope]
@@ -711,6 +760,7 @@
         total: sheetsTotal,
         accessible,
         inaccessible,
+        recovered,
         rulesScanned,
         truncated: sheetsTruncated,
         prefersDark: mediaPrefersDark,

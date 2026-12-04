@@ -1,6 +1,8 @@
-import { readdir, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildAnalysis } from './analyzers/analyze.ts';
+import { buildAnalysis, choosePrimaryViewport } from './analyzers/analyze.ts';
+import { brandFromRaster, findLogo } from './analyzers/brand.ts';
+import type { BrandColor } from './analyzers/semantics.ts';
 import { acquire, type AcquireOptions } from './browser/acquire.ts';
 import type { Limits, Viewport } from './config.ts';
 import { buildCss } from './exporters/css.ts';
@@ -11,6 +13,7 @@ import type { Analysis } from './schemas/analysis.ts';
 import { ManifestSchema, STANDARD_LIMITATIONS, type Manifest } from './schemas/manifest.ts';
 import type { RawCapture } from './schemas/raw.ts';
 import { prepareOutDir, relPath } from './utils/fs.ts';
+import { decodePng } from './utils/png.ts';
 import { SCHEMA_VERSION, TOOL_NAME, TOOL_VERSION } from './version.ts';
 
 export interface ArtifactResult {
@@ -34,6 +37,31 @@ raw/
 screenshots/
 `;
 
+/**
+ * Brand colour from the logo area of the first page's light screenshot at the primary viewport.
+ * Best effort: without a screenshot, an image logo or a decodable PNG, the analysis falls back to
+ * a coloured text wordmark (or no brand colour). Only the colour is kept.
+ */
+async function logoBrand(
+  outDir: string,
+  raw: RawCapture,
+  viewport: string,
+  screenshots: Manifest['screenshots'],
+): Promise<BrandColor | undefined> {
+  const logo = findLogo(raw, viewport);
+  if (logo?.kind !== 'image') return undefined;
+  const shot = screenshots.find(
+    (s) => s.page === 0 && s.viewport === viewport && s.colorScheme === 'light',
+  );
+  if (!shot) return undefined;
+  try {
+    const raster = decodePng(await readFile(join(outDir, shot.path)), shot.path);
+    return brandFromRaster(raster, logo) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Layer 2 + 4: write all artifacts for a raw capture into `outDir` (already prepared). */
 export async function writeArtifacts(input: {
   outDir: string;
@@ -48,10 +76,11 @@ export async function writeArtifacts(input: {
   await mkdir(join(outDir, 'raw'), { recursive: true });
   await writeFile(join(outDir, 'raw', 'capture.json'), JSON.stringify(raw));
 
-  const analysis = buildAnalysis(
-    raw,
-    input.primaryViewport ? { primaryViewport: input.primaryViewport } : {},
-  );
+  const primaryViewport = choosePrimaryViewport(raw, input.primaryViewport);
+  const analysis = buildAnalysis(raw, {
+    primaryViewport,
+    brand: await logoBrand(outDir, raw, primaryViewport, input.screenshots),
+  });
   const tokens = buildTokens(analysis, createdAt);
   const css = buildCss(tokens, `Reference: ${analysis.reference.urls.join(', ')}.`);
 

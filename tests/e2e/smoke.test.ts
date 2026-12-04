@@ -148,6 +148,43 @@ describe('mimic.mjs end to end', () => {
     expect(r.code).toBe(0);
   });
 
+  it('exports framework themes and never overwrites them without --force', async () => {
+    const dir = join(tmp, 'themes');
+    const args = [
+      'export',
+      '--out',
+      out,
+      '--tailwind',
+      join(dir, 'theme.css'),
+      '--shadcn',
+      join(dir, 'shadcn.css'),
+      '--tokens-studio',
+      join(dir, 'studio.json'),
+    ];
+    let r = await cli(args);
+    expect(r.code, r.stderr).toBe(0);
+    expect(await readFile(join(dir, 'theme.css'), 'utf8')).toMatch(/@theme \{/);
+    expect(await readFile(join(dir, 'shadcn.css'), 'utf8')).toMatch(/@theme inline \{/);
+    const studio = JSON.parse(await readFile(join(dir, 'studio.json'), 'utf8')) as Record<
+      string,
+      any
+    >;
+    expect(studio.color.semantic.primary.$value).toBe('{color.palette.blue-600}');
+    r = await cli(args);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/OUTPUT_EXISTS/);
+  });
+
+  it('writes per-component token sets', async () => {
+    const tokens = JSON.parse(await readFile(join(out, 'tokens.json'), 'utf8')) as Record<
+      string,
+      any
+    >;
+    expect(tokens.component.button.primary.background.$value).toBe('{color.palette.blue-600}');
+    const css = await readFile(join(out, 'tokens.css'), 'utf8');
+    expect(css).toContain('--button-primary-background: var(--color-blue-600);');
+  });
+
   it('regenerates tokens.css from an edited tokens.json', async () => {
     const tokensPath = join(out, 'tokens.json');
     const tokens = JSON.parse(await readFile(tokensPath, 'utf8')) as Record<string, any>;
@@ -159,6 +196,27 @@ describe('mimic.mjs end to end', () => {
     const css = await readFile(join(out, 'tokens.css'), 'utf8');
     expect(css).toMatch(/--color-primary: var\(--color-blue-600\); \/\* approved \*\//);
     expect(css).not.toMatch(/--color-border:/);
+  });
+
+  it('reads cross-origin stylesheets and measures states with --probe-states', async () => {
+    const dir = join(tmp, 'xo');
+    const r = await cli([
+      'analyze',
+      server.url('/cross-origin/'),
+      '--out',
+      dir,
+      '--viewports',
+      'desktop',
+      '--screenshots',
+      'none',
+      '--probe-states',
+    ]);
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/cross-origin recovered 1\), unreadable 0/);
+    const design = await readFile(join(dir, 'DESIGN.md'), 'utf8');
+    expect(design).toMatch(/`:hover` _\(measured\)_ → `background-color: rgb\(154, 52, 18\)`/);
+    const raw = await readFile(join(dir, 'raw/capture.json'), 'utf8');
+    expect(raw).not.toContain('theme.css');
   });
 
   it('prints actionable errors for bad input', async () => {

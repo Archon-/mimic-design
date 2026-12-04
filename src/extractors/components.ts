@@ -1,4 +1,9 @@
-import type { Component, ComponentKind, ComponentVariant } from '../schemas/analysis.ts';
+import type {
+  Component,
+  ComponentKind,
+  ComponentState,
+  ComponentVariant,
+} from '../schemas/analysis.ts';
 import type { Capture } from '../schemas/raw.ts';
 import { deltaE, parseColor, toCss } from '../utils/color.ts';
 import { sanitizeCssValue } from '../utils/sanitize.ts';
@@ -193,6 +198,14 @@ export function classifyComponents(elements: StyledElement[]): Map<ComponentKind
   return groups;
 }
 
+/** Measured states supersede stylesheet rules for the same pseudo-class; measured first. */
+function preferProbed(states: ComponentState[]): ComponentState[] {
+  const probed = new Set(states.filter((s) => s.source === 'probed').map((s) => s.state));
+  return states
+    .filter((s) => s.source === 'probed' || !probed.has(s.state))
+    .sort((a, b) => (a.source === 'probed' ? 0 : 1) - (b.source === 'probed' ? 0 : 1));
+}
+
 /** Group elements by kind and style into components with up to three variants. */
 export function extractComponents(
   groups: Map<ComponentKind, StyledElement[]>,
@@ -200,13 +213,18 @@ export function extractComponents(
 ): Component[] {
   const components: Component[] = [];
   for (const [kind, members] of groups) {
-    const variants = new Map<string, { style: ComponentVariant['style']; count: number }>();
+    const variants = new Map<
+      string,
+      { style: ComponentVariant['style']; count: number; states: Map<string, ComponentState> }
+    >();
+    const variantOf = new Map<string, string>();
     for (const e of members) {
       const style = variantStyle(e, kind);
       const key = JSON.stringify(style);
-      const v = variants.get(key) ?? { style, count: 0 };
+      const v = variants.get(key) ?? { style, count: 0, states: new Map() };
       v.count++;
       variants.set(key, v);
+      variantOf.set(memberKey(e), key);
     }
     const ranked = [...variants.values()].sort((a, b) => b.count - a.count);
     // Cards must repeat to count as a pattern.
@@ -215,22 +233,28 @@ export function extractComponents(
       .filter((v, i) => i === 0 || v.count >= 2 || SINGLE_USE_VARIANTS.has(kind))
       .slice(0, MAX_VARIANTS);
 
-    // A state rule belongs to this component when its selector matched one of the members.
-    const memberKeys = new Set(members.map(memberKey));
-    const states = new Map<string, { state: string; declarations: Record<string, string> }>();
+    // A state rule belongs to this component when its selector matched one of the members, and
+    // to the variants of the members it matched.
+    const states = new Map<string, ComponentState>();
     captures.forEach((c) => {
       const page = members.find((m) => m.capture === c)?.page;
       if (page === undefined) return;
       for (const rule of c.data.stateRules) {
-        const applies = rule.elements.some((idx) =>
-          memberKeys.has(`${page}:${c.viewport.name}:${c.colorScheme}:${idx}`),
-        );
-        if (!applies) continue;
+        const matched = rule.elements
+          .map((idx) => variantOf.get(`${page}:${c.viewport.name}:${c.colorScheme}:${idx}`))
+          .filter((k): k is string => k !== undefined);
+        if (matched.length === 0) continue;
         const declarations = Object.fromEntries(
           Object.entries(rule.declarations).map(([k, v]) => [k, sanitizeCssValue(v, 160)]),
         );
-        const key = `${rule.state}|${JSON.stringify(declarations)}`;
-        if (!states.has(key)) states.set(key, { state: rule.state, declarations });
+        const source = rule.source ?? 'stylesheet';
+        const key = `${source}|${rule.state}|${JSON.stringify(declarations)}`;
+        const state: ComponentState = { state: rule.state, declarations, source };
+        if (!states.has(key)) states.set(key, state);
+        for (const variantKey of new Set(matched)) {
+          const v = variants.get(variantKey);
+          if (v && !v.states.has(key)) v.states.set(key, state);
+        }
       }
     });
 
@@ -238,8 +262,13 @@ export function extractComponents(
       kind,
       count: members.length,
       detection: DETECTION[kind],
-      variants: kept.map((v) => ({ count: v.count, style: v.style })),
-      states: [...states.values()].slice(0, 6),
+      variants: kept.map((v) => {
+        const variant: ComponentVariant = { count: v.count, style: v.style };
+        const own = preferProbed([...v.states.values()]).slice(0, 4);
+        if (own.length > 0) variant.states = own;
+        return variant;
+      }),
+      states: preferProbed([...states.values()]).slice(0, 6),
     });
   }
   const order = Object.keys(DETECTION) as ComponentKind[];

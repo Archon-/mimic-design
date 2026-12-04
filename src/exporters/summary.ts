@@ -28,7 +28,7 @@ export function buildSummary(
     `Reference: ${a.reference.urls.join(', ')} | viewports: ${manifest.viewports.map((v) => v.name).join(', ')} | method: ${manifest.acquisition}`,
   );
   lines.push(
-    `Elements analysed: ${a.stats.elementsAnalyzed} | stylesheets readable ${a.stats.stylesheetsAccessible}, cross-origin ${a.stats.stylesheetsInaccessible}`,
+    `Elements analysed: ${a.stats.elementsAnalyzed} | stylesheets readable ${a.stats.stylesheetsAccessible} (cross-origin recovered ${a.stats.stylesheetsRecovered}), unreadable ${a.stats.stylesheetsInaccessible}`,
   );
   lines.push('');
   lines.push('Colors (inferred roles, confidence):');

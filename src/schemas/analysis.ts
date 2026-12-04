@@ -112,6 +112,14 @@ export const ValueCountSchema = z.object({
   count: z.number().int().min(0),
 });
 
+export const ComponentStateSchema = z.object({
+  state: z.string(),
+  declarations: z.record(z.string(), z.string()),
+  /** `probed`: measured with `--probe-states`; otherwise read from a stylesheet rule. */
+  source: z.enum(['stylesheet', 'probed']).optional(),
+});
+export type ComponentState = z.infer<typeof ComponentStateSchema>;
+
 export const ComponentVariantSchema = z.object({
   count: z.number().int().min(1),
   style: z.object({
@@ -131,6 +139,8 @@ export const ComponentVariantSchema = z.object({
     backgroundImage: z.string().nullable(),
     transition: z.string().nullable(),
   }),
+  /** States whose rule (or probe) matched elements with this variant's style. */
+  states: z.array(ComponentStateSchema).optional(),
 });
 export type ComponentVariant = z.infer<typeof ComponentVariantSchema>;
 
@@ -153,12 +163,7 @@ export const ComponentSchema = z.object({
   count: z.number().int().min(0),
   detection: z.string(),
   variants: z.array(ComponentVariantSchema),
-  states: z.array(
-    z.object({
-      state: z.string(),
-      declarations: z.record(z.string(), z.string()),
-    }),
-  ),
+  states: z.array(ComponentStateSchema),
 });
 export type Component = z.infer<typeof ComponentSchema>;
 
@@ -203,6 +208,8 @@ export const AnalysisSchema = z.object({
     uniqueStyles: z.number().int(),
     stylesheetsAccessible: z.number().int(),
     stylesheetsInaccessible: z.number().int(),
+    /** Cross-origin sheets read from the downloaded response (included in `stylesheetsAccessible`). */
+    stylesheetsRecovered: z.number().int().default(0),
   }),
   colors: z.object({
     palette: z.array(PaletteColorSchema),

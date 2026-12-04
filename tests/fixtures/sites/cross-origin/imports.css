@@ -1,0 +1,3 @@
+/* Cross-origin sheet that only imports others (see cross-origin-limits/index.html). */
+@import url('imported.css') screen;
+@import 'missing.css';

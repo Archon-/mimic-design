@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture Probe States</title>
+    <!--
+      Fixture "probe-states": edge cases for --probe-states.
+      - .slow declares its transition (with a delay) only in :hover.
+      - .b changes when its sibling .a is hovered; that is not .b's own hover state.
+    -->
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: #ffffff;
+        color: #111827;
+      }
+      button {
+        border: 0;
+        padding: 8px 16px;
+        font: inherit;
+      }
+      .slow {
+        background: rgb(255, 255, 255);
+        color: rgb(17, 24, 39);
+      }
+      .slow:hover {
+        background: rgb(30, 64, 175);
+        transition: background-color 200ms linear 300ms;
+      }
+      .a {
+        background: rgb(220, 252, 231);
+        color: rgb(20, 83, 45);
+      }
+      .a:hover {
+        background: rgb(187, 247, 208);
+      }
+      .b {
+        background: rgb(254, 226, 226);
+        color: rgb(127, 29, 29);
+      }
+      .a:hover + .b {
+        background: rgb(200, 0, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Probe states</h1>
+      <p>
+        <button class="slow" type="button">Slow</button>
+      </p>
+      <p><button class="a" type="button">A</button><button class="b" type="button">B</button></p>
+    </main>
+  </body>
+</html>

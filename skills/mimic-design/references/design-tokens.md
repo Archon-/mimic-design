@@ -15,6 +15,12 @@ shadow.*            array of {color, offsetX, offsetY, blur, spread, inset?}
 duration.*          {value, unit: "ms"};  easing.* cubicBezier [x1, y1, x2, y2]
 breakpoint.*        dimension from media queries
 size.container*     dimension from centred max-width containers
+component.<kind>.<variant>.*  per-component set (button, input, card, badge, link,
+                    navigation): background, foreground, border-color, border-width, radius,
+                    padding-block/-inline, font-family, font-size, font-weight, height, shadow,
+                    and <state>.* (hover, focus-visible, …) colours and outline dimensions.
+                    Values reference primitives when they match exactly. Buttons: primary
+                    (background = semantic primary), secondary, variant-3; others: default, …
 ```
 
 Every token carries `$extensions["design.mimic"]`:
@@ -53,6 +59,7 @@ tokens.css, and `validate` to check names, types and references.
 | easing.*                     | `--ease-<name>` (`out`, `in-out`, `default`, `curve-1`)                                                      | `ease-out`                    |
 | breakpoint.*                 | `--breakpoint-<name>`                                                                                        | `md:`                         |
 | duration._, border._, size.* | `--duration-*`, `--border-*`, `--size-*`                                                                     | (no namespace)                |
+| component.<kind>.<variant>.* | `--<kind>-<variant>-<prop>`, e.g. `--button-primary-background`, `--button-primary-hover-background`         | (not in the Tailwind export)  |
 
 Dark tokens are emitted in `@media (prefers-color-scheme: dark) { :root { … } }`.
 
