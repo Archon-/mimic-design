@@ -352,46 +352,85 @@ export function inferSemanticColors(input: SemanticInput): Inference[] {
 }
 
 /**
+ * Role a text colour is read on: `foreground` and `muted-foreground` sit on `background`,
+ * `<role>-foreground` on `<role>`. `null` for roles that are not text colours.
+ */
+export function pairedBase(token: string): string | null {
+  const m = /^(.*)\.([a-z-]+)-foreground$|^(.*)\.foreground$/.exec(token);
+  if (!m) return null;
+  if (m[3] !== undefined) return `${m[3]}.background`;
+  const [, prefix = '', role = ''] = m;
+  return role === 'muted' ? `${prefix}.background` : `${prefix}.${role}`;
+}
+
+/**
  * Combine per-page inferences: for every token the value with the highest summed confidence
  * wins. Confidence is the winners' mean, scaled by how many of the pages that proposed the token
  * agree (all agree: +0.05; one of three: ×0.8).
+ *
+ * Text colours are voted only among pages whose base role (see `pairedBase`) chose the winning
+ * value, so the result never pairs, say, one page's background with another page's text. When no
+ * such page proposes the text colour, it is left out and exporters derive it.
  */
 export function voteInferences(perPage: Inference[][]): Inference[] {
   const order: string[] = [];
-  const byToken = new Map<string, Inference[]>();
-  for (const list of perPage) {
+  const byToken = new Map<string, { page: number; inf: Inference }[]>();
+  perPage.forEach((list, page) => {
     for (const inf of list) {
       const votes = byToken.get(inf.token);
-      if (votes) votes.push(inf);
+      if (votes) votes.push({ page, inf });
       else {
         order.push(inf.token);
-        byToken.set(inf.token, [inf]);
+        byToken.set(inf.token, [{ page, inf }]);
       }
     }
-  }
-  const out: Inference[] = [];
-  for (const token of order) {
-    const votes = byToken.get(token) ?? [];
-    const tally = new Map<string, { weight: number; list: Inference[] }>();
+  });
+  const winners = new Map<string, { value: string; pages: Set<number> }>();
+  const decide = (token: string): Inference | null => {
+    let votes = byToken.get(token) ?? [];
+    const base = pairedBase(token);
+    const baseWinner = base ? winners.get(base) : undefined;
+    if (baseWinner) votes = votes.filter((v) => baseWinner.pages.has(v.page));
+    const tally = new Map<string, { weight: number; list: { page: number; inf: Inference }[] }>();
     for (const v of votes) {
-      const t = tally.get(v.value) ?? { weight: 0, list: [] };
-      t.weight += v.confidence;
+      const t = tally.get(v.inf.value) ?? { weight: 0, list: [] };
+      t.weight += v.inf.confidence;
       t.list.push(v);
-      tally.set(v.value, t);
+      tally.set(v.inf.value, t);
     }
-    let winner: { weight: number; list: Inference[] } | undefined;
+    let winner: { weight: number; list: { page: number; inf: Inference }[] } | undefined;
     for (const t of tally.values()) if (!winner || t.weight > winner.weight) winner = t;
-    const first = winner?.list[0];
-    if (!winner || !first) continue;
+    const first = winner?.list[0]?.inf;
+    if (!winner || !first) return null;
+    winners.set(token, { value: first.value, pages: new Set(winner.list.map((v) => v.page)) });
     const agree = winner.list.length;
-    const mean = winner.list.reduce((sum, v) => sum + v.confidence, 0) / agree;
+    const mean = winner.list.reduce((sum, v) => sum + v.inf.confidence, 0) / agree;
     const confidence =
       mean * (0.7 + (0.3 * agree) / votes.length) + (agree === votes.length ? 0.05 : 0);
-    out.push({
+    const scope =
+      base && baseWinner
+        ? ` that chose the same ${base.split('.').pop() ?? 'base'}`
+        : ' with a candidate';
+    return {
       ...first,
       confidence: round(Math.max(0, Math.min(1, confidence)), 2),
-      rationale: `${first.rationale} Chosen on ${agree} of ${votes.length} page(s) with a candidate.`,
-    });
+      rationale: `${first.rationale} Chosen on ${agree} of ${votes.length} page(s)${scope}.`,
+    };
+  };
+  // Base roles first, so text colours can be restricted to the pages that agree with them.
+  const decided = new Map<string, Inference>();
+  for (const token of order) {
+    if (pairedBase(token) !== null) continue;
+    const inf = decide(token);
+    if (inf) decided.set(token, inf);
   }
-  return out;
+  for (const token of order) {
+    if (pairedBase(token) === null) continue;
+    const inf = decide(token);
+    if (inf) decided.set(token, inf);
+  }
+  return order.flatMap((token) => {
+    const inf = decided.get(token);
+    return inf ? [inf] : [];
+  });
 }

@@ -629,16 +629,16 @@
           const imported = rule.styleSheet;
           if (imported) {
             sheetsTotal++;
-            let importedRules;
+            let importedRules = null;
             try {
               importedRules = imported.cssRules;
             } catch {
-              importedRules = recover(rule.href);
             }
             if (importedRules) {
               accessible++;
               walkRules(importedRules, media, parentSelector);
-            } else inaccessible++;
+            } else if (recover(rule.href, media, parentSelector, 0)) accessible++;
+            else inaccessible++;
           }
         } else if ("cssRules" in rule) {
           const group = rule;
@@ -650,33 +650,54 @@
       ...Array.from(doc.styleSheets),
       ...Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []
     ];
-    function recover(href) {
-      if (!href) return null;
+    function importsOf(text, base) {
+      const out = [];
+      const re = /@import\s+(?:url\(\s*)?(["']?)([^"')\s]+)\1\s*\)?([^;]*);/gi;
+      for (let m = re.exec(text); m && out.length < 20; m = re.exec(text)) {
+        try {
+          const media = (m[3] ?? "").replace(/\b(?:layer|supports)\([^)]*\)|\blayer\b/gi, "").trim();
+          out.push({ href: new URL(m[2] ?? "", base).href, media });
+        } catch {
+          out.push({ href: "", media: "" });
+        }
+      }
+      return out;
+    }
+    function recover(href, media, parentSelector, depth) {
+      if (!href) return false;
       const text = externalSheets.get(href);
-      if (text === void 0) return null;
+      if (text === void 0) return false;
+      let rules;
       try {
         const detached = new CSSStyleSheet();
         detached.replaceSync(text);
-        recovered++;
-        return detached.cssRules;
+        rules = detached.cssRules;
       } catch {
-        return null;
+        return false;
       }
+      recovered++;
+      for (const imp of importsOf(text, href)) {
+        sheetsTotal++;
+        const nested = imp.media ? `${media} ${imp.media}` : media;
+        if (imp.media) recordMedia(imp.media);
+        if (depth < 4 && recover(imp.href, nested, parentSelector, depth + 1)) accessible++;
+        else inaccessible++;
+      }
+      walkRules(rules, media, parentSelector);
+      return true;
     }
     for (const sheet of sheets) {
       sheetsTotal++;
-      let rules;
+      let rules = null;
       try {
         rules = sheet.cssRules;
       } catch {
-        rules = recover(sheet.href);
       }
-      if (!rules) {
-        inaccessible++;
-        continue;
-      }
-      accessible++;
-      walkRules(rules, sheet.media.mediaText, null);
+      if (rules) {
+        accessible++;
+        walkRules(rules, sheet.media.mediaText, null);
+      } else if (recover(sheet.href, sheet.media.mediaText, null, 0)) accessible++;
+      else inaccessible++;
     }
     const orderedProps = [...props.values()].sort(
       (a, b) => SCOPE_RANK[b.scope] - SCOPE_RANK[a.scope]

@@ -7537,6 +7537,11 @@ function oklch(c) {
   return c.a < 1 ? `${base.slice(0, -1)} / ${Math.round(c.a * 1e3) / 1e3})` : base;
 }
 var DESTRUCTIVE = "oklch(0.577 0.245 27.325)";
+var WHITE = { r: 1, g: 1, b: 1, a: 1 };
+var NEAR_BLACK = { r: 0.039, g: 0.039, b: 0.039, a: 1 };
+function readableOn(bg) {
+  return contrastRatio(WHITE, bg) >= contrastRatio(NEAR_BLACK, bg) ? WHITE : NEAR_BLACK;
+}
 function shadcnColors(byPath, scheme, fallbackScheme) {
   const get2 = (name) => resolveColor(byPath, `color.${scheme}.${name}`) ?? (fallbackScheme ? resolveColor(byPath, `color.${fallbackScheme}.${name}`) : null);
   const background = get2("background");
@@ -7564,7 +7569,10 @@ function shadcnColors(byPath, scheme, fallbackScheme) {
   add("popover", background, "derived");
   add("popover-foreground", foreground, "derived");
   if (primary) add("primary", primary, "measured");
-  if (primary && primaryForeground) add("primary-foreground", primaryForeground, "measured");
+  if (primary) {
+    if (primaryForeground) add("primary-foreground", primaryForeground, "measured");
+    else add("primary-foreground", readableOn(primary), "derived");
+  }
   add("secondary", muted, "derived");
   add("secondary-foreground", foreground, "derived");
   add("muted", muted, "derived");
@@ -7597,13 +7605,19 @@ function radiusRem(byPath) {
 }
 function bodyFont(byPath) {
   const body = byPath.get("typography.body");
-  const family = isObj2(body?.value) ? body.value.fontFamily : void 0;
-  if (typeof family === "string") {
+  let family = isObj2(body?.value) ? body.value.fontFamily : void 0;
+  for (let hop = 0; typeof family === "string" && hop < 10; hop++) {
     const m = REF.exec(family);
-    if (m && byPath.has(m[1] ?? ""))
-      return `var(--font-${(m[1] ?? "").split(".").slice(2).join("-")})`;
+    if (!m) break;
+    const target = byPath.get(m[1] ?? "");
+    if (!target) return null;
+    family = target.value;
   }
-  return null;
+  const list = (Array.isArray(family) ? family : typeof family === "string" ? [family] : []).map(
+    (f) => String(f).replace(/["\\;{}]/g, "").trim()
+  ).filter((f) => f.length > 0);
+  if (list.length === 0) return null;
+  return list.map((f) => /^[a-z-]+$/i.test(f) ? f : `"${f}"`).join(", ");
 }
 var ORIGIN_NOTE = {
   measured: "",
@@ -7730,13 +7744,34 @@ function studioValue(token) {
       return null;
   }
 }
+function referencesOf(value) {
+  if (typeof value === "string") {
+    const m = REF.exec(value);
+    return m ? [m[1] ?? ""] : [];
+  }
+  if (Array.isArray(value)) return value.flatMap(referencesOf);
+  if (isObj2(value)) return Object.values(value).flatMap(referencesOf);
+  return [];
+}
 function buildTokensStudio(tree) {
   const { tokens } = flattenTokens(tree);
-  const root = {};
+  const exported = /* @__PURE__ */ new Map();
   for (const t of tokens) {
     if (t.extension?.status === "rejected") continue;
-    const converted = studioValue(t);
-    if (!converted) continue;
+    const c = studioValue(t);
+    if (c) exported.set(t.path, { token: t, ...c });
+  }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [path, c] of exported) {
+      if (referencesOf(c.value).some((r) => !exported.has(r))) {
+        exported.delete(path);
+        changed = true;
+      }
+    }
+  }
+  const root = {};
+  for (const { token: t, ...converted } of exported.values()) {
     const segments = t.path.split(".");
     let node2 = root;
     for (const s of segments.slice(0, -1)) {
@@ -10985,43 +11020,69 @@ function inferSemanticColors(input) {
   }
   return out;
 }
+function pairedBase(token) {
+  const m = /^(.*)\.([a-z-]+)-foreground$|^(.*)\.foreground$/.exec(token);
+  if (!m) return null;
+  if (m[3] !== void 0) return `${m[3]}.background`;
+  const [, prefix = "", role = ""] = m;
+  return role === "muted" ? `${prefix}.background` : `${prefix}.${role}`;
+}
 function voteInferences(perPage) {
   const order = [];
   const byToken = /* @__PURE__ */ new Map();
-  for (const list of perPage) {
+  perPage.forEach((list, page) => {
     for (const inf of list) {
       const votes = byToken.get(inf.token);
-      if (votes) votes.push(inf);
+      if (votes) votes.push({ page, inf });
       else {
         order.push(inf.token);
-        byToken.set(inf.token, [inf]);
+        byToken.set(inf.token, [{ page, inf }]);
       }
     }
-  }
-  const out = [];
-  for (const token of order) {
-    const votes = byToken.get(token) ?? [];
+  });
+  const winners = /* @__PURE__ */ new Map();
+  const decide2 = (token) => {
+    let votes = byToken.get(token) ?? [];
+    const base = pairedBase(token);
+    const baseWinner = base ? winners.get(base) : void 0;
+    if (baseWinner) votes = votes.filter((v) => baseWinner.pages.has(v.page));
     const tally = /* @__PURE__ */ new Map();
     for (const v of votes) {
-      const t = tally.get(v.value) ?? { weight: 0, list: [] };
-      t.weight += v.confidence;
+      const t = tally.get(v.inf.value) ?? { weight: 0, list: [] };
+      t.weight += v.inf.confidence;
       t.list.push(v);
-      tally.set(v.value, t);
+      tally.set(v.inf.value, t);
     }
     let winner;
     for (const t of tally.values()) if (!winner || t.weight > winner.weight) winner = t;
-    const first = winner?.list[0];
-    if (!winner || !first) continue;
+    const first = winner?.list[0]?.inf;
+    if (!winner || !first) return null;
+    winners.set(token, { value: first.value, pages: new Set(winner.list.map((v) => v.page)) });
     const agree = winner.list.length;
-    const mean2 = winner.list.reduce((sum, v) => sum + v.confidence, 0) / agree;
+    const mean2 = winner.list.reduce((sum, v) => sum + v.inf.confidence, 0) / agree;
     const confidence = mean2 * (0.7 + 0.3 * agree / votes.length) + (agree === votes.length ? 0.05 : 0);
-    out.push({
+    const scope = base && baseWinner ? ` that chose the same ${base.split(".").pop() ?? "base"}` : " with a candidate";
+    return {
       ...first,
       confidence: round(Math.max(0, Math.min(1, confidence)), 2),
-      rationale: `${first.rationale} Chosen on ${agree} of ${votes.length} page(s) with a candidate.`
-    });
+      rationale: `${first.rationale} Chosen on ${agree} of ${votes.length} page(s)${scope}.`
+    };
+  };
+  const decided = /* @__PURE__ */ new Map();
+  for (const token of order) {
+    if (pairedBase(token) !== null) continue;
+    const inf = decide2(token);
+    if (inf) decided.set(token, inf);
   }
-  return out;
+  for (const token of order) {
+    if (pairedBase(token) === null) continue;
+    const inf = decide2(token);
+    if (inf) decided.set(token, inf);
+  }
+  return order.flatMap((token) => {
+    const inf = decided.get(token);
+    return inf ? [inf] : [];
+  });
 }
 
 // src/analyzers/analyze.ts
@@ -12093,16 +12154,16 @@ function collectPage(options) {
         const imported = rule.styleSheet;
         if (imported) {
           sheetsTotal++;
-          let importedRules;
+          let importedRules = null;
           try {
             importedRules = imported.cssRules;
           } catch {
-            importedRules = recover(rule.href);
           }
           if (importedRules) {
             accessible++;
             walkRules(importedRules, media, parentSelector);
-          } else inaccessible++;
+          } else if (recover(rule.href, media, parentSelector, 0)) accessible++;
+          else inaccessible++;
         }
       } else if ("cssRules" in rule) {
         const group = rule;
@@ -12114,33 +12175,54 @@ function collectPage(options) {
     ...Array.from(doc.styleSheets),
     ...Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []
   ];
-  function recover(href) {
-    if (!href) return null;
+  function importsOf(text, base) {
+    const out = [];
+    const re = /@import\s+(?:url\(\s*)?(["']?)([^"')\s]+)\1\s*\)?([^;]*);/gi;
+    for (let m = re.exec(text); m && out.length < 20; m = re.exec(text)) {
+      try {
+        const media = (m[3] ?? "").replace(/\b(?:layer|supports)\([^)]*\)|\blayer\b/gi, "").trim();
+        out.push({ href: new URL(m[2] ?? "", base).href, media });
+      } catch {
+        out.push({ href: "", media: "" });
+      }
+    }
+    return out;
+  }
+  function recover(href, media, parentSelector, depth) {
+    if (!href) return false;
     const text = externalSheets.get(href);
-    if (text === void 0) return null;
+    if (text === void 0) return false;
+    let rules;
     try {
       const detached = new CSSStyleSheet();
       detached.replaceSync(text);
-      recovered++;
-      return detached.cssRules;
+      rules = detached.cssRules;
     } catch {
-      return null;
+      return false;
     }
+    recovered++;
+    for (const imp of importsOf(text, href)) {
+      sheetsTotal++;
+      const nested = imp.media ? `${media} ${imp.media}` : media;
+      if (imp.media) recordMedia(imp.media);
+      if (depth < 4 && recover(imp.href, nested, parentSelector, depth + 1)) accessible++;
+      else inaccessible++;
+    }
+    walkRules(rules, media, parentSelector);
+    return true;
   }
   for (const sheet of sheets) {
     sheetsTotal++;
-    let rules;
+    let rules = null;
     try {
       rules = sheet.cssRules;
     } catch {
-      rules = recover(sheet.href);
     }
-    if (!rules) {
-      inaccessible++;
-      continue;
-    }
-    accessible++;
-    walkRules(rules, sheet.media.mediaText, null);
+    if (rules) {
+      accessible++;
+      walkRules(rules, sheet.media.mediaText, null);
+    } else if (recover(sheet.href, sheet.media.mediaText, null, 0)) accessible++;
+    else inaccessible++;
   }
   const orderedProps = [...props.values()].sort(
     (a, b) => SCOPE_RANK[b.scope] - SCOPE_RANK[a.scope]
@@ -12222,6 +12304,7 @@ function collectPage(options) {
 var PROBE_KINDS = /* @__PURE__ */ new Set(["button", "link", "input"]);
 var MAX_PROBE_TARGETS = 24;
 var MAX_TRANSITION_WAIT_MS = 1e3;
+var PROBE_BUDGET_MS = 2e4;
 var PROBE_PROPERTIES = {
   color: "color",
   "background-color": "background-color",
@@ -12300,14 +12383,12 @@ async function computed(cdp, nodeId) {
   for (const { name, value } of computedStyle) if (WANTED.has(name)) out[name] = value;
   return out;
 }
-async function forceAll(cdp, nodeIds, classes) {
-  for (const nodeId of nodeIds) {
-    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: classes });
-  }
+async function force(cdp, nodeId, classes) {
+  await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: classes });
 }
-async function probeStates(cdp, contextId, data) {
+async function probeStates(cdp, contextId, data, budgetMs = PROBE_BUDGET_MS) {
   const indices = pickProbeTargets(data);
-  if (indices.length === 0) return [];
+  if (indices.length === 0) return { rules: [], skipped: 0 };
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
   await cdp.send("DOM.getDocument", { depth: 0 });
@@ -12322,43 +12403,39 @@ async function probeStates(cdp, contextId, data) {
     const { nodeId } = await cdp.send("DOM.requestNode", { objectId: result.objectId });
     if (nodeId) targets.push({ index, nodeId });
   }
-  const nodeIds = targets.map((t) => t.nodeId);
-  const measure = async () => {
-    const all = [];
-    for (const id of nodeIds) all.push(await computed(cdp, id));
-    return all;
-  };
   const rules = [];
+  let waited = 0;
+  let skipped = 0;
   try {
-    const rest = await measure();
-    const wait = transitionWaitMs(rest);
-    const measured = { rest };
-    for (const { state, force, baseline } of STATES) {
-      await forceAll(cdp, nodeIds, force);
-      await new Promise((done) => setTimeout(done, wait));
-      const after = await measure();
-      await forceAll(cdp, nodeIds, []);
-      if (state === "hover") measured.hover = after;
-      const before = measured[baseline] ?? rest;
-      targets.forEach((t, i) => {
-        const declarations = diffComputed(before[i] ?? {}, after[i] ?? {});
-        const el = data.elements[t.index];
-        if (!el || Object.keys(declarations).length === 0) return;
-        rules.push({
-          state,
-          kinds: [el.k],
-          elements: [t.index],
-          declarations,
-          source: "probed"
-        });
-      });
+    for (const { index, nodeId } of targets) {
+      const el = data.elements[index];
+      if (!el) continue;
+      if (waited >= budgetMs) {
+        skipped++;
+        continue;
+      }
+      const rest = await computed(cdp, nodeId);
+      const measured = { rest };
+      for (const { state, force: classes, baseline } of STATES) {
+        await force(cdp, nodeId, classes);
+        const forced = await computed(cdp, nodeId);
+        const wait = transitionWaitMs([rest, forced]);
+        await new Promise((done) => setTimeout(done, wait));
+        waited += wait;
+        const after = await computed(cdp, nodeId);
+        await force(cdp, nodeId, []);
+        if (state === "hover") measured.hover = after;
+        const declarations = diffComputed(measured[baseline] ?? rest, after);
+        if (Object.keys(declarations).length === 0) continue;
+        rules.push({ state, kinds: [el.k], elements: [index], declarations, source: "probed" });
+      }
     }
   } finally {
-    await forceAll(cdp, nodeIds, []).catch(() => void 0);
+    for (const { nodeId } of targets) await force(cdp, nodeId, []).catch(() => void 0);
     await cdp.send("CSS.disable").catch(() => void 0);
     await cdp.send("DOM.disable").catch(() => void 0);
   }
-  return rules;
+  return { rules, skipped };
 }
 
 // src/browser/proxy.ts
@@ -12716,37 +12793,71 @@ var BLOCKED_RESOURCE_TYPES = /* @__PURE__ */ new Set(["media"]);
 var MAX_EXTERNAL_SHEETS = 40;
 var MAX_EXTERNAL_SHEET_BYTES = 2e6;
 var MAX_EXTERNAL_SHEETS_TOTAL_BYTES = 8e6;
-function captureExternalSheets(page) {
+async function captureExternalSheets(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const tracked = /* @__PURE__ */ new Map();
   const pending = [];
   const sheets = [];
-  let bytes = 0;
-  page.on("response", (response) => {
-    const request = response.request();
-    if (request.resourceType() !== "stylesheet" || response.status() !== 200) return;
-    if (pending.length >= MAX_EXTERNAL_SHEETS) return;
-    let sameOrigin;
+  let total = 0;
+  let open2 = true;
+  cdp.on("Network.requestWillBeSent", (e) => {
+    if (e.type !== "Stylesheet") return;
+    const known = tracked.get(e.requestId);
+    if (known) known.urls.push(e.request.url);
+    else if (tracked.size < MAX_EXTERNAL_SHEETS * 4) {
+      tracked.set(e.requestId, { urls: [e.request.url], bytes: 0, ok: false });
+    }
+  });
+  cdp.on("Network.responseReceived", (e) => {
+    const t = tracked.get(e.requestId);
+    if (!t) return;
+    let crossOrigin = false;
     try {
-      sameOrigin = new URL(response.url()).origin === new URL(page.url()).origin;
+      crossOrigin = new URL(e.response.url).origin !== new URL(page.url()).origin;
     } catch {
+    }
+    const length = Number(
+      e.response.headers["content-length"] ?? e.response.headers["Content-Length"]
+    );
+    if (e.response.status !== 200 || !crossOrigin || !/\btext\/css\b/i.test(e.response.mimeType) || Number.isFinite(length) && length > MAX_EXTERNAL_SHEET_BYTES) {
+      tracked.delete(e.requestId);
       return;
     }
-    if (sameOrigin) return;
-    if (!/\btext\/css\b/i.test(response.headers()["content-type"] ?? "")) return;
+    t.ok = true;
+  });
+  cdp.on("Network.dataReceived", (e) => {
+    const t = tracked.get(e.requestId);
+    if (!t) return;
+    t.bytes += e.dataLength;
+    if (t.bytes > MAX_EXTERNAL_SHEET_BYTES) tracked.delete(e.requestId);
+  });
+  cdp.on("Network.loadingFailed", (e) => tracked.delete(e.requestId));
+  cdp.on("Network.loadingFinished", (e) => {
+    const t = tracked.get(e.requestId);
+    tracked.delete(e.requestId);
+    if (!t?.ok || !open2 || pending.length >= MAX_EXTERNAL_SHEETS) return;
+    if (t.bytes + total > MAX_EXTERNAL_SHEETS_TOTAL_BYTES) return;
+    total += t.bytes;
     pending.push(
-      response.body().then((body) => {
-        if (body.length > MAX_EXTERNAL_SHEET_BYTES) return;
-        if (bytes + body.length > MAX_EXTERNAL_SHEETS_TOTAL_BYTES) return;
-        bytes += body.length;
-        const text = body.toString("utf8");
-        for (let r = request; r; r = r.redirectedFrom()) {
-          sheets.push({ href: r.url(), text });
-        }
+      cdp.send("Network.getResponseBody", { requestId: e.requestId }).then(({ body, base64Encoded }) => {
+        const text = base64Encoded ? Buffer.from(body, "base64").toString("utf8") : body;
+        if (Buffer.byteLength(text) > MAX_EXTERNAL_SHEET_BYTES) return;
+        for (const href of t.urls) sheets.push({ href, text });
       }).catch(() => void 0)
     );
   });
-  return async () => {
-    await Promise.all(pending);
-    return sheets;
+  await cdp.send("Network.enable");
+  return async (waitMs = 2e3) => {
+    let timer;
+    await Promise.race([
+      Promise.all(pending),
+      new Promise((done) => timer = setTimeout(done, waitMs))
+    ]);
+    clearTimeout(timer);
+    open2 = false;
+    const ready = [...sheets];
+    await cdp.detach().catch(() => void 0);
+    return ready;
   };
 }
 function screenshotName(pageIndex, viewport, scheme) {
@@ -12871,7 +12982,7 @@ async function acquire(options) {
           });
           const page = await context.newPage();
           page.on("dialog", (d) => void d.dismiss().catch(() => void 0));
-          const externalSheets = captureExternalSheets(page);
+          const externalSheets = await captureExternalSheets(page);
           page.setDefaultTimeout(limits.navigationTimeoutMs);
           const response = await navigate(page, target.url.href, limits, proxy);
           status = response?.status() ?? null;
@@ -13178,7 +13289,12 @@ async function runCollector(page, limits, warnings, label, externalSheets, probe
     const data = validateCapture(result, limits, warnings, label);
     if (!probe) return data;
     try {
-      const probed = await probeStates(cdp, contextId, data);
+      const { rules: probed, skipped } = await probeStates(cdp, contextId, data);
+      if (skipped > 0) {
+        warnings.push(
+          `${label}: --probe-states stopped after its time budget; ${skipped} element style(s) were not probed.`
+        );
+      }
       if (probed.length === 0) {
         warnings.push(`${label}: --probe-states found no hover, focus or active style changes.`);
       }
@@ -13739,13 +13855,13 @@ function resolveOutDir(input, cwd = process.cwd()) {
   }
   return dir;
 }
-async function prepareOutDir(dir, force) {
+async function prepareOutDir(dir, force2) {
   if (!existsSync2(dir)) {
     await mkdir2(dir, { recursive: true });
     return;
   }
   const entries = await readdir(dir);
-  if (entries.length === 0 || force) return;
+  if (entries.length === 0 || force2) return;
   if (entries.includes("manifest.json")) {
     throw new MimicError(
       "OUTPUT_EXISTS",
@@ -13762,8 +13878,8 @@ async function prepareOutDir(dir, force) {
     );
   }
 }
-async function writeGuarded(path, content, force) {
-  if (existsSync2(path) && !force) {
+async function writeGuarded(path, content, force2) {
+  if (existsSync2(path) && !force2) {
     throw new MimicError(
       "OUTPUT_EXISTS",
       `${path} already exists.`,
@@ -13773,8 +13889,8 @@ async function writeGuarded(path, content, force) {
   await mkdir2(dirname2(path), { recursive: true });
   await writeFile(path, content);
 }
-async function copyGuarded(from, to, force) {
-  if (existsSync2(to) && !force) {
+async function copyGuarded(from, to, force2) {
+  if (existsSync2(to) && !force2) {
     throw new MimicError(
       "OUTPUT_EXISTS",
       `${to} already exists.`,

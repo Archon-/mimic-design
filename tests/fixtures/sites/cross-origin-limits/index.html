@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture Cross-Origin Limits</title>
+    <!--
+      Fixture "cross-origin-limits": an oversized cross-origin stylesheet (streamed without
+      Content-Length) and one that never finishes, added after load. Neither may be recovered,
+      and the stalled one must not hold up the capture. imports.css only has @import rules: the
+      imported sheet is recovered from its own body, the missing one counts as unreadable.
+    -->
+    <link rel="stylesheet" href="__ALT_ORIGIN__/__big.css" />
+    <link rel="stylesheet" href="__ALT_ORIGIN__/cross-origin/theme.css" />
+    <link rel="stylesheet" href="__ALT_ORIGIN__/cross-origin/imports.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Limits</h1>
+      <p>Body copy.</p>
+    </main>
+    <script>
+      addEventListener('load', () => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = '__ALT_ORIGIN__/__stalled.css';
+        document.head.append(link);
+      });
+    </script>
+  </body>
+</html>

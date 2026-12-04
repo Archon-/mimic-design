@@ -44,6 +44,19 @@ export async function startFixtureServer(port = 0): Promise<FixtureServer> {
       case '/__slow':
         // Never responds within test timeouts.
         return;
+      case '/__big.css': {
+        // 2.5 MB stylesheet sent in chunks without Content-Length.
+        res.writeHead(200, { 'Content-Type': 'text/css' });
+        const chunk = `.x{color:red}\n`.repeat(10_000);
+        for (let sent = 0; sent < 2_500_000; sent += chunk.length) res.write(chunk);
+        res.end(':root{--big-marker:#123456}');
+        return;
+      }
+      case '/__stalled.css':
+        // Headers and part of the body, then nothing.
+        res.writeHead(200, { 'Content-Type': 'text/css' });
+        res.write(':root{--stalled-marker:#654321}');
+        return;
       default:
         break;
     }

@@ -768,16 +768,17 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
         const imported = rule.styleSheet;
         if (imported) {
           sheetsTotal++;
-          let importedRules: CSSRuleList | null;
+          let importedRules: CSSRuleList | null = null;
           try {
             importedRules = imported.cssRules;
           } catch {
-            importedRules = recover(rule.href);
+            // Cross-origin: parsed from the downloaded body below.
           }
           if (importedRules) {
             accessible++;
             walkRules(importedRules, media, parentSelector);
-          } else inaccessible++;
+          } else if (recover(rule.href, media, parentSelector, 0)) accessible++;
+          else inaccessible++;
         }
       } else if ('cssRules' in rule) {
         // @supports, @layer, @container, @scope and other grouping rules.
@@ -791,39 +792,71 @@ export function collectPage(options?: Partial<CollectorOptions>): CollectorResul
     ...Array.from(doc.styleSheets),
     ...(Array.isArray(doc.adoptedStyleSheets) ? doc.adoptedStyleSheets : []),
   ];
+  /** `@import` targets at the top of a stylesheet's text (resolved), with their media text. */
+  function importsOf(text: string, base: string): { href: string; media: string }[] {
+    const out: { href: string; media: string }[] = [];
+    const re = /@import\s+(?:url\(\s*)?(["']?)([^"')\s]+)\1\s*\)?([^;]*);/gi;
+    for (let m = re.exec(text); m && out.length < 20; m = re.exec(text)) {
+      try {
+        const media = (m[3] ?? '').replace(/\b(?:layer|supports)\([^)]*\)|\blayer\b/gi, '').trim();
+        out.push({ href: new URL(m[2] ?? '', base).href, media });
+      } catch {
+        // Unresolvable URL: counted as unreadable by the caller.
+        out.push({ href: '', media: '' });
+      }
+    }
+    return out;
+  }
+
   /**
    * Parse the text of a cross-origin sheet the browser already downloaded into a detached
-   * constructable stylesheet (never adopted, so the page is not affected). `@import` rules inside
-   * it are ignored by `replaceSync`.
+   * constructable stylesheet (never adopted, so the page is not affected) and walk it. Its
+   * `@import` rules are dropped by `replaceSync`, so they are followed through their own
+   * downloaded bodies; an import that cannot be read counts as an unreadable sheet. Returns
+   * `false` when the sheet itself has no downloaded body.
    */
-  function recover(href: string | null): CSSRuleList | null {
-    if (!href) return null;
+  function recover(
+    href: string | null,
+    media: string,
+    parentSelector: string | null,
+    depth: number,
+  ): boolean {
+    if (!href) return false;
     const text = externalSheets.get(href);
-    if (text === undefined) return null;
+    if (text === undefined) return false;
+    let rules: CSSRuleList;
     try {
       const detached = new CSSStyleSheet();
       detached.replaceSync(text);
-      recovered++;
-      return detached.cssRules;
+      rules = detached.cssRules;
     } catch {
-      return null;
+      return false;
     }
+    recovered++;
+    for (const imp of importsOf(text, href)) {
+      sheetsTotal++;
+      const nested = imp.media ? `${media} ${imp.media}` : media;
+      if (imp.media) recordMedia(imp.media);
+      if (depth < 4 && recover(imp.href, nested, parentSelector, depth + 1)) accessible++;
+      else inaccessible++;
+    }
+    walkRules(rules, media, parentSelector);
+    return true;
   }
 
   for (const sheet of sheets) {
     sheetsTotal++;
-    let rules: CSSRuleList | null;
+    let rules: CSSRuleList | null = null;
     try {
       rules = sheet.cssRules;
     } catch {
-      rules = recover(sheet.href);
+      // Cross-origin: parsed from the downloaded body below.
     }
-    if (!rules) {
-      inaccessible++;
-      continue;
-    }
-    accessible++;
-    walkRules(rules, sheet.media.mediaText, null);
+    if (rules) {
+      accessible++;
+      walkRules(rules, sheet.media.mediaText, null);
+    } else if (recover(sheet.href, sheet.media.mediaText, null, 0)) accessible++;
+    else inaccessible++;
   }
 
   // Custom properties: prefer theme-level scopes, then component scopes, up to the cap.

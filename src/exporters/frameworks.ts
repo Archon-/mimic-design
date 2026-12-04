@@ -1,6 +1,7 @@
 import { flattenTokens, type FlatToken } from '../schemas/dtcg.ts';
 import { TOOL_NAME, TOOL_VERSION } from '../version.ts';
 import {
+  contrastRatio,
   formatOklch,
   oklabToOklch,
   oklabToRgb,
@@ -151,6 +152,14 @@ interface ShadcnVar {
 /** shadcn's own default for destructive actions. A site rarely exposes one, so it is not measured. */
 const DESTRUCTIVE = 'oklch(0.577 0.245 27.325)';
 
+const WHITE: Rgba = { r: 1, g: 1, b: 1, a: 1 };
+const NEAR_BLACK: Rgba = { r: 0.039, g: 0.039, b: 0.039, a: 1 };
+
+/** White or near-black, whichever contrasts more with `bg`. */
+function readableOn(bg: Rgba): Rgba {
+  return contrastRatio(WHITE, bg) >= contrastRatio(NEAR_BLACK, bg) ? WHITE : NEAR_BLACK;
+}
+
 function shadcnColors(
   byPath: Map<string, FlatToken>,
   scheme: 'semantic' | 'dark',
@@ -186,7 +195,11 @@ function shadcnColors(
   add('popover', background, 'derived');
   add('popover-foreground', foreground, 'derived');
   if (primary) add('primary', primary, 'measured');
-  if (primary && primaryForeground) add('primary-foreground', primaryForeground, 'measured');
+  if (primary) {
+    // Pair utilities need both halves: derive readable text when none was measured on primary.
+    if (primaryForeground) add('primary-foreground', primaryForeground, 'measured');
+    else add('primary-foreground', readableOn(primary), 'derived');
+  }
   add('secondary', muted, 'derived');
   add('secondary-foreground', foreground, 'derived');
   add('muted', muted, 'derived');
@@ -219,15 +232,29 @@ function radiusRem(byPath: Map<string, FlatToken>): number | null {
   return Math.round((middle / 16) * 1000) / 1000;
 }
 
+/**
+ * The body font stack, resolved to its value so the theme does not depend on a `--font-*`
+ * variable defined only in tokens.css.
+ */
 function bodyFont(byPath: Map<string, FlatToken>): string | null {
   const body = byPath.get('typography.body');
-  const family = isObj(body?.value) ? body.value.fontFamily : undefined;
-  if (typeof family === 'string') {
+  let family: unknown = isObj(body?.value) ? body.value.fontFamily : undefined;
+  for (let hop = 0; typeof family === 'string' && hop < 10; hop++) {
     const m = REF.exec(family);
-    if (m && byPath.has(m[1] ?? ''))
-      return `var(--font-${(m[1] ?? '').split('.').slice(2).join('-')})`;
+    if (!m) break;
+    const target = byPath.get(m[1] ?? '');
+    if (!target) return null;
+    family = target.value;
   }
-  return null;
+  const list = (Array.isArray(family) ? family : typeof family === 'string' ? [family] : [])
+    .map((f) =>
+      String(f)
+        .replace(/["\\;{}]/g, '')
+        .trim(),
+    )
+    .filter((f) => f.length > 0);
+  if (list.length === 0) return null;
+  return list.map((f) => (/^[a-z-]+$/i.test(f) ? f : `"${f}"`)).join(', ');
 }
 
 const ORIGIN_NOTE: Record<Origin, string> = {
@@ -374,20 +401,46 @@ function studioValue(token: FlatToken): { type: string; value: unknown } | null 
   }
 }
 
+/** Paths referenced by a converted value, at any depth. */
+function referencesOf(value: unknown): string[] {
+  if (typeof value === 'string') {
+    const m = REF.exec(value);
+    return m ? [m[1] ?? ''] : [];
+  }
+  if (Array.isArray(value)) return value.flatMap(referencesOf);
+  if (isObj(value)) return Object.values(value).flatMap(referencesOf);
+  return [];
+}
+
 /**
  * Tokens for Tokens Studio (Figma): the DTCG structure with `$value`/`$type`, colours as hex
  * strings and dimensions as `"16px"` strings, which is the shape the plugin documents. Rejected
- * tokens are left out; Mimic's own metadata is dropped, but descriptions stay.
+ * tokens, and tokens that reference them, are left out; Mimic's own metadata is dropped, but
+ * descriptions stay.
  *
  * The structure follows the plugin's documentation; it has not been imported into Figma here.
  */
 export function buildTokensStudio(tree: unknown): string {
   const { tokens } = flattenTokens(tree);
-  const root: Obj = {};
+  const exported = new Map<string, { token: FlatToken; type: string; value: unknown }>();
   for (const t of tokens) {
     if (t.extension?.status === 'rejected') continue;
-    const converted = studioValue(t);
-    if (!converted) continue;
+    const c = studioValue(t);
+    if (c) exported.set(t.path, { token: t, ...c });
+  }
+  // Like tokens.css, a token whose reference (also inside composite values) points at a token
+  // that is not exported is left out, repeatedly, so every alias in the file resolves.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [path, c] of exported) {
+      if (referencesOf(c.value).some((r) => !exported.has(r))) {
+        exported.delete(path);
+        changed = true;
+      }
+    }
+  }
+  const root: Obj = {};
+  for (const { token: t, ...converted } of exported.values()) {
     const segments = t.path.split('.');
     let node = root;
     for (const s of segments.slice(0, -1)) {

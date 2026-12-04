@@ -42,6 +42,11 @@ comment:
 | `/* derived */`                      | Computed from measured colours, for example a muted surface that mixes 6% of the foreground into the background. |
 | `/* shadcn default, not measured */` | shadcn's own value. Only `destructive` uses it.                                                                  |
 
+`--primary-foreground` is always written next to `--primary`: when no text colour was measured on
+primary buttons (for example when `primary` comes from links), white or near-black is chosen,
+whichever contrasts more, and marked `derived`. `--font-sans` is the measured body font stack
+itself, so the file does not depend on `tokens.css`.
+
 `--radius` is the median measured radius. If the analysis has no dark theme, no `.dark` block is
 written. If it has no background or foreground, the file says so and contains no theme.
 
@@ -49,7 +54,9 @@ written. If it has no background or foreground, the file says so and contains no
 
 `--tokens-studio` writes the DTCG structure with colours as hex strings and dimensions as `"16px"`
 strings, the shape the [Tokens Studio](https://docs.tokens.studio/) plugin documents. References
-such as `{color.palette.blue-600}` are kept.
+such as `{color.palette.blue-600}` are kept. Rejected tokens are left out, and so is every token
+that references one (directly or inside a border, shadow or typography value), so all references
+in the file resolve. `tokens.css` behaves the same way.
 
 > [!NOTE]
 > The structure follows the plugin's documentation. It hasn't been imported into Figma yet, so

@@ -6,6 +6,7 @@ import { buildAnalysis } from '../../src/analyzers/analyze.ts';
 import { acquire, type AcquireResult } from '../../src/browser/acquire.ts';
 import { DEFAULT_LIMITS, VIEWPORT_PRESETS } from '../../src/config.ts';
 import { runAnalysis } from '../../src/pipeline.ts';
+import type { StateRule } from '../../src/schemas/raw.ts';
 import { startFixtureServer, type FixtureServer } from '../helpers/server.ts';
 
 let server: FixtureServer;
@@ -132,6 +133,73 @@ describe('--probe-states', () => {
         c.data.stateRules.every((r) => r.source !== 'probed'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('--probe-states edge cases', () => {
+  let rules: StateRule[] = [];
+  let styleOf: (index: number) => Record<string, string> = () => ({});
+  beforeAll(async () => {
+    const probed = await acquire({
+      urls: [server.url('/probe-states/')],
+      viewports: [VIEWPORT_PRESETS.desktop!],
+      screenshotMode: 'none',
+      screenshotDir: null,
+      limits: DEFAULT_LIMITS,
+      allowPrivate: false,
+      darkMode: 'never',
+      probeStates: true,
+    });
+    const data = probed.raw.pages[0]!.captures[0]!.data;
+    rules = data.stateRules.filter((r) => r.source === 'probed');
+    styleOf = (i) => data.styles[data.elements[i]!.s] ?? {};
+  });
+  const hoverOf = (bg: string): StateRule | undefined =>
+    rules.find(
+      (r) => r.state === 'hover' && r.elements.some((i) => styleOf(i)['background-color'] === bg),
+    );
+
+  it('waits for a transition that only the forced state declares', () => {
+    expect(hoverOf('rgb(255, 255, 255)')?.declarations['background-color']).toBe(
+      'rgb(30, 64, 175)',
+    );
+  });
+
+  it('does not record a sibling-triggered change as the element’s own state', () => {
+    expect(hoverOf('rgb(220, 252, 231)')?.declarations['background-color']).toBe(
+      'rgb(187, 247, 208)',
+    );
+    expect(hoverOf('rgb(254, 226, 226)')).toBeUndefined();
+  });
+});
+
+describe('cross-origin stylesheet limits', () => {
+  it('follows imports, drops oversized sheets and does not wait for unfinished ones', async () => {
+    const started = Date.now();
+    const limited = await acquire({
+      urls: [server.url('/cross-origin-limits/')],
+      viewports: [VIEWPORT_PRESETS.desktop!],
+      screenshotMode: 'none',
+      screenshotDir: null,
+      limits: { ...DEFAULT_LIMITS, networkIdleTimeoutMs: 500 },
+      allowPrivate: false,
+      darkMode: 'never',
+    });
+    // networkidle (500 ms) + the 2 s body wait, well below the navigation timeout.
+    expect(Date.now() - started).toBeLessThan(15_000);
+    const data = limited.raw.pages[0]!.captures[0]!.data;
+    // theme.css, imports.css and the sheet it imports; __big.css and missing.css are unreadable.
+    expect(data.stylesheets.recovered).toBe(3);
+    expect(data.stylesheets.inaccessible).toBe(2);
+    expect(limited.raw.warnings.join('\n')).toMatch(
+      /2 cross-origin stylesheet\(s\) could not be read/,
+    );
+    const names = data.customProperties.map((p) => p.name);
+    expect(names).toContain('--xo-primary');
+    expect(names).toContain('--imp-marker');
+    expect(data.breakpoints).toContainEqual({ px: 1100, kind: 'min', count: 1 });
+    expect(names).not.toContain('--big-marker');
+    expect(names).not.toContain('--stalled-marker');
   });
 });
 

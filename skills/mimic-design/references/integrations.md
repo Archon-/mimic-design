@@ -18,6 +18,8 @@ Rules:
   `@import "tailwindcss";`.
 - `--shadcn`: OKLCH variables for `:root` and `.dark` plus `@theme inline`. Roles marked
   `derived` or `shadcn default, not measured` are not from the site. Say so when you report it.
-- `--tokens-studio`: not verified inside Figma. Say so.
+  `--primary-foreground` is derived (white or near-black) when it was not measured.
+- `--tokens-studio`: not verified inside Figma. Say so. Tokens that reference a rejected token are
+  left out as well.
 - Style Dictionary: `tokens.json` is DTCG. Point the user at `docs/integrations.md` in the
   repository (it is not part of the skill).

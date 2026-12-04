@@ -66,42 +66,93 @@ type ExternalSheet = NonNullable<CollectorOptions['externalSheets']>[number];
  * reads responses the CSSOM hides from scripts because of CORS. Text stays in memory and is
  * handed to the collector, which parses it in a detached stylesheet. URLs and text are never
  * persisted.
+ *
+ * Sizes are tracked while the body streams (DevTools `Network.dataReceived`, decoded bytes), so
+ * an oversized sheet is dropped before its body is ever copied into this process. Must be called
+ * before navigation. The returned `collect` waits at most `waitMs` for bodies that finished
+ * downloading and ignores sheets still in flight, then detaches.
  */
-export function captureExternalSheets(page: Page): () => Promise<ExternalSheet[]> {
+export async function captureExternalSheets(
+  page: Page,
+): Promise<(waitMs?: number) => Promise<ExternalSheet[]>> {
+  const cdp = await page.context().newCDPSession(page);
+  const tracked = new Map<string, { urls: string[]; bytes: number; ok: boolean }>();
   const pending: Promise<void>[] = [];
   const sheets: ExternalSheet[] = [];
-  let bytes = 0;
-  page.on('response', (response) => {
-    const request = response.request();
-    if (request.resourceType() !== 'stylesheet' || response.status() !== 200) return;
-    if (pending.length >= MAX_EXTERNAL_SHEETS) return;
-    let sameOrigin: boolean;
+  let total = 0;
+  let open = true;
+
+  cdp.on('Network.requestWillBeSent', (e) => {
+    if (e.type !== 'Stylesheet') return;
+    const known = tracked.get(e.requestId);
+    // Redirects reuse the request id; `CSSStyleSheet.href` is the URL before redirects, so every
+    // hop of the chain is kept.
+    if (known) known.urls.push(e.request.url);
+    else if (tracked.size < MAX_EXTERNAL_SHEETS * 4) {
+      tracked.set(e.requestId, { urls: [e.request.url], bytes: 0, ok: false });
+    }
+  });
+  cdp.on('Network.responseReceived', (e) => {
+    const t = tracked.get(e.requestId);
+    if (!t) return;
+    let crossOrigin = false;
     try {
-      sameOrigin = new URL(response.url()).origin === new URL(page.url()).origin;
+      crossOrigin = new URL(e.response.url).origin !== new URL(page.url()).origin;
     } catch {
+      // Unparseable URL: not recovered.
+    }
+    const length = Number(
+      e.response.headers['content-length'] ?? e.response.headers['Content-Length'],
+    );
+    if (
+      e.response.status !== 200 ||
+      !crossOrigin ||
+      !/\btext\/css\b/i.test(e.response.mimeType) ||
+      (Number.isFinite(length) && length > MAX_EXTERNAL_SHEET_BYTES)
+    ) {
+      tracked.delete(e.requestId);
       return;
     }
-    if (sameOrigin) return;
-    if (!/\btext\/css\b/i.test(response.headers()['content-type'] ?? '')) return;
+    t.ok = true;
+  });
+  cdp.on('Network.dataReceived', (e) => {
+    const t = tracked.get(e.requestId);
+    if (!t) return;
+    t.bytes += e.dataLength;
+    if (t.bytes > MAX_EXTERNAL_SHEET_BYTES) tracked.delete(e.requestId);
+  });
+  cdp.on('Network.loadingFailed', (e) => tracked.delete(e.requestId));
+  cdp.on('Network.loadingFinished', (e) => {
+    const t = tracked.get(e.requestId);
+    tracked.delete(e.requestId);
+    if (!t?.ok || !open || pending.length >= MAX_EXTERNAL_SHEETS) return;
+    if (t.bytes + total > MAX_EXTERNAL_SHEETS_TOTAL_BYTES) return;
+    total += t.bytes;
     pending.push(
-      response
-        .body()
-        .then((body) => {
-          if (body.length > MAX_EXTERNAL_SHEET_BYTES) return;
-          if (bytes + body.length > MAX_EXTERNAL_SHEETS_TOTAL_BYTES) return;
-          bytes += body.length;
-          const text = body.toString('utf8');
-          // `CSSStyleSheet.href` is the URL before redirects; keep every hop of the chain.
-          for (let r: typeof request | null = request; r; r = r.redirectedFrom()) {
-            sheets.push({ href: r.url(), text });
-          }
+      cdp
+        .send('Network.getResponseBody', { requestId: e.requestId })
+        .then(({ body, base64Encoded }) => {
+          const text = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+          // Second check in case the browser reported no progress events (e.g. a cache hit).
+          if (Buffer.byteLength(text) > MAX_EXTERNAL_SHEET_BYTES) return;
+          for (const href of t.urls) sheets.push({ href, text });
         })
         .catch(() => undefined),
     );
   });
-  return async () => {
-    await Promise.all(pending);
-    return sheets;
+  await cdp.send('Network.enable');
+
+  return async (waitMs = 2000) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(pending),
+      new Promise((done) => (timer = setTimeout(done, waitMs))),
+    ]);
+    clearTimeout(timer);
+    open = false;
+    const ready = [...sheets];
+    await cdp.detach().catch(() => undefined);
+    return ready;
   };
 }
 
@@ -250,7 +301,7 @@ export async function acquire(options: AcquireOptions): Promise<AcquireResult> {
 
           const page = await context.newPage();
           page.on('dialog', (d) => void d.dismiss().catch(() => undefined));
-          const externalSheets = captureExternalSheets(page);
+          const externalSheets = await captureExternalSheets(page);
           page.setDefaultTimeout(limits.navigationTimeoutMs);
 
           const response = await navigate(page, target.url.href, limits, proxy);
@@ -630,7 +681,12 @@ async function runCollector(
     const data = validateCapture(result, limits, warnings, label);
     if (!probe) return data;
     try {
-      const probed = await probeStates(cdp, contextId, data);
+      const { rules: probed, skipped } = await probeStates(cdp, contextId, data);
+      if (skipped > 0) {
+        warnings.push(
+          `${label}: --probe-states stopped after its time budget; ${skipped} element style(s) were not probed.`,
+        );
+      }
       if (probed.length === 0) {
         warnings.push(`${label}: --probe-states found no hover, focus or active style changes.`);
       }

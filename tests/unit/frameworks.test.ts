@@ -78,6 +78,21 @@ describe('shadcn/ui theme', () => {
     expect(buildShadcnTheme(noDark, 'test')).not.toMatch(/\.dark \{/);
   });
 
+  it('always pairs primary with a foreground, derived when none was measured', () => {
+    const edited = structuredClone(tokens);
+    delete edited.color.semantic['primary-foreground'];
+    const out = buildShadcnTheme(edited, 'test');
+    expect(out).toMatch(/--primary-foreground: oklch\(1 0 0\); \/\* derived \*\//);
+    expect(out).toContain('--color-primary-foreground: var(--primary-foreground);');
+  });
+
+  it('writes the body font stack itself, not a variable only tokens.css defines', () => {
+    const font = /--font-sans: ([^;]+);/.exec(css)?.[1];
+    expect(font).toBeDefined();
+    expect(font).not.toMatch(/var\(/);
+    expect(font).toMatch(/sans-serif|Inter|system-ui/);
+  });
+
   it('refuses to invent a theme without background and foreground', () => {
     const bare = structuredClone(tokens);
     delete bare.color.semantic.background;
@@ -100,5 +115,25 @@ describe('Tokens Studio tokens', () => {
     const edited = structuredClone(tokens);
     edited.color.semantic.primary.$extensions['design.mimic'].status = 'rejected';
     expect(JSON.parse(buildTokensStudio(edited)).color.semantic.primary).toBeUndefined();
+  });
+
+  it('leaves out aliases, also nested ones, whose target is not exported', () => {
+    const edited = structuredClone(tokens);
+    edited.color.palette['blue-600'].$extensions['design.mimic'].status = 'rejected';
+    const studio = JSON.parse(buildTokensStudio(edited)) as Record<string, any>;
+    expect(studio.color.semantic.primary).toBeUndefined();
+    const refs = [...JSON.stringify(studio).matchAll(/"\{([^{}"]+)\}"/g)].map((m) => m[1]!);
+    expect(refs.length).toBeGreaterThan(0);
+    const has = (path: string): boolean => {
+      let node: unknown = studio;
+      for (const k of path.split('.')) {
+        node =
+          typeof node === 'object' && node !== null
+            ? (node as Record<string, unknown>)[k]
+            : undefined;
+      }
+      return typeof node === 'object' && node !== null && '$value' in node;
+    };
+    for (const ref of refs) expect(has(ref), ref).toBe(true);
   });
 });

@@ -111,6 +111,30 @@ describe('role voting across pages', () => {
     expect(inference(a, 'color.semantic.primary')?.rationale).toMatch(/Chosen on 2 of 3 page\(s\)/);
   });
 
+  it('votes text colours only among pages that agree on the background', () => {
+    const inf = (token: string, value: string, confidence: number): Inference => ({
+      token: `color.semantic.${token}`,
+      value,
+      confidence,
+      rationale: 'r.',
+      basis: 'heuristic',
+    });
+    const light = [inf('background', '#ffffff', 0.9), inf('foreground', '#111827', 0.5)];
+    const dark = [inf('background', '#000000', 0.9), inf('foreground', '#ffffff', 0.9)];
+    // White wins the background (1.0 vs 0.9); the dark page's text is more confident but sits on black.
+    const out = voteInferences([light, dark, [inf('background', '#ffffff', 0.1)]]);
+    expect(out.find((i) => i.token === 'color.semantic.background')?.value).toBe('#ffffff');
+    const fg = out.find((i) => i.token === 'color.semantic.foreground');
+    expect(fg?.value).toBe('#111827');
+    expect(fg?.rationale).toMatch(/that chose the same background/);
+    // A text colour from no compatible page is left out instead of mismatched.
+    const none = voteInferences([
+      [inf('primary', '#2563eb', 0.8)],
+      [inf('primary-foreground', '#000000', 0.6)],
+    ]);
+    expect(none.map((i) => i.token)).toEqual(['color.semantic.primary']);
+  });
+
   it('scales confidence by agreement', () => {
     const inf = (value: string, confidence: number): Inference => ({
       token: 'color.semantic.primary',

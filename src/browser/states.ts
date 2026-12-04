@@ -17,6 +17,8 @@ const PROBE_KINDS = new Set<ElementKind>(['button', 'link', 'input']);
 export const MAX_PROBE_TARGETS = 24;
 /** Longest wait for transitions to finish after forcing a state. */
 const MAX_TRANSITION_WAIT_MS = 1000;
+/** Total time spent waiting for transitions per capture; later targets are skipped. */
+export const PROBE_BUDGET_MS = 20_000;
 
 /** Computed longhands compared before and after; keys are reported under the value's name. */
 const PROBE_PROPERTIES: Record<string, string> = {
@@ -121,24 +123,27 @@ async function computed(cdp: CDPSession, nodeId: number): Promise<ComputedValues
   return out;
 }
 
-async function forceAll(cdp: CDPSession, nodeIds: number[], classes: string[]): Promise<void> {
-  for (const nodeId of nodeIds) {
-    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: classes });
-  }
+async function force(cdp: CDPSession, nodeId: number, classes: string[]): Promise<void> {
+  await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: classes });
 }
 
 /**
  * Probe the elements the collector exposed on `globalThis.__mimicDesignProbe` in the isolated
  * world `contextId`. Returns state rules with `source: 'probed'` that reference the probed
- * elements by capture index.
+ * elements by capture index, and how many targets were skipped for the time budget.
+ *
+ * Targets are forced and measured one at a time, so a rule like `.a:hover + .b` is never
+ * recorded as a change of `.b`'s own state. The transition wait is read after forcing, because a
+ * state can declare its own `transition` (or delay).
  */
 export async function probeStates(
   cdp: CDPSession,
   contextId: number,
   data: CollectorResult,
-): Promise<StateRule[]> {
+  budgetMs = PROBE_BUDGET_MS,
+): Promise<{ rules: StateRule[]; skipped: number }> {
   const indices = pickProbeTargets(data);
-  if (indices.length === 0) return [];
+  if (indices.length === 0) return { rules: [], skipped: 0 };
 
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
@@ -155,43 +160,38 @@ export async function probeStates(
     const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId });
     if (nodeId) targets.push({ index, nodeId });
   }
-  const nodeIds = targets.map((t) => t.nodeId);
-
-  const measure = async (): Promise<ComputedValues[]> => {
-    const all: ComputedValues[] = [];
-    for (const id of nodeIds) all.push(await computed(cdp, id));
-    return all;
-  };
 
   const rules: StateRule[] = [];
+  let waited = 0;
+  let skipped = 0;
   try {
-    const rest = await measure();
-    const wait = transitionWaitMs(rest);
-    const measured: Partial<Record<'rest' | 'hover', ComputedValues[]>> = { rest };
-    for (const { state, force, baseline } of STATES) {
-      await forceAll(cdp, nodeIds, force);
-      await new Promise((done) => setTimeout(done, wait));
-      const after = await measure();
-      await forceAll(cdp, nodeIds, []);
-      if (state === 'hover') measured.hover = after;
-      const before = measured[baseline] ?? rest;
-      targets.forEach((t, i) => {
-        const declarations = diffComputed(before[i] ?? {}, after[i] ?? {});
-        const el = data.elements[t.index];
-        if (!el || Object.keys(declarations).length === 0) return;
-        rules.push({
-          state,
-          kinds: [el.k],
-          elements: [t.index],
-          declarations,
-          source: 'probed',
-        });
-      });
+    for (const { index, nodeId } of targets) {
+      const el = data.elements[index];
+      if (!el) continue;
+      if (waited >= budgetMs) {
+        skipped++;
+        continue;
+      }
+      const rest = await computed(cdp, nodeId);
+      const measured: Partial<Record<'rest' | 'hover', ComputedValues>> = { rest };
+      for (const { state, force: classes, baseline } of STATES) {
+        await force(cdp, nodeId, classes);
+        const forced = await computed(cdp, nodeId);
+        const wait = transitionWaitMs([rest, forced]);
+        await new Promise((done) => setTimeout(done, wait));
+        waited += wait;
+        const after = await computed(cdp, nodeId);
+        await force(cdp, nodeId, []);
+        if (state === 'hover') measured.hover = after;
+        const declarations = diffComputed(measured[baseline] ?? rest, after);
+        if (Object.keys(declarations).length === 0) continue;
+        rules.push({ state, kinds: [el.k], elements: [index], declarations, source: 'probed' });
+      }
     }
   } finally {
-    await forceAll(cdp, nodeIds, []).catch(() => undefined);
+    for (const { nodeId } of targets) await force(cdp, nodeId, []).catch(() => undefined);
     await cdp.send('CSS.disable').catch(() => undefined);
     await cdp.send('DOM.disable').catch(() => undefined);
   }
-  return rules;
+  return { rules, skipped };
 }

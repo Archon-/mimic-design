@@ -60,8 +60,10 @@ captured elements. `--probe-states` measures them as rendered instead: on the pr
 light capture, Mimic picks one button, link and input per distinct computed style (up to 24),
 forces `:hover`, `:focus` + `:focus-visible` and `:hover` + `:active` on them through the DevTools
 protocol (`CSS.forcePseudoState`, the mechanism behind the DevTools `:hov` panel), waits for
-transitions (at most 1 s), and records the computed values that changed. Active is reported as
-the change from hover.
+transitions (at most 1 s, using the timing the forced state declares), and records the computed
+values that changed. Active is reported as the change from hover. Elements are forced one at a
+time, so a rule like `.a:hover + .b` is not recorded as a state of `.b`. Waiting is capped at
+20 s per capture; elements left over are skipped with a warning.
 
 Forcing a pseudo-class only changes which CSS selectors match. No mouse, pointer, focus or
 keyboard events are dispatched, so page scripts are not notified, menus that open on
@@ -76,8 +78,12 @@ The bundled runtime keeps the bodies of those stylesheet responses, which the br
 downloaded through the policy proxy, and the collector parses them in a detached
 `CSSStyleSheet` that is never attached to the page. Their custom properties, breakpoints and
 state rules are then read like any other sheet. No extra request is made, and the URLs and CSS
-text are never written to disk. Caps: 40 sheets, 2 MB each, 8 MB per page load. `@import` rules
-inside a recovered sheet are not followed. The summary reports recovered and unreadable sheets.
+text are never written to disk. Caps: 40 sheets, 2 MB each, 8 MB per page load; a sheet's size is
+checked while it downloads, so an oversized one is never copied into the analysis process.
+Bodies still downloading when the page is measured are waited for at most 2 s, then skipped.
+`@import` rules inside a recovered sheet are followed through their own downloaded bodies; an
+import that cannot be read counts as an unreadable sheet. The summary reports recovered and
+unreadable sheets.
 
 ## ingest
 

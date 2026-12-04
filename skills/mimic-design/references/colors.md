@@ -34,7 +34,9 @@ are descriptive, not the site's own token names; custom property names are liste
 | brand              | dominant saturated colour inside the logo box of the screenshot (only the colour is kept), or a coloured text wordmark                                                                  | 0.4–0.45           |
 
 With several URLs, roles are inferred per page and voted: the rationale ends with "Chosen on k
-of n page(s)", and confidence drops when pages disagree.
+of n page(s)", and confidence drops when pages disagree. Text colours (`foreground`,
+`muted-foreground`, `<role>-foreground`) are voted only among pages that chose the same base
+colour, so a pair never mixes two pages; if none of those pages has one, it is left out.
 
 Verify against screenshots. Common traps:
 
