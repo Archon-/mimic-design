@@ -145,6 +145,7 @@ export function analyzeScreenshots(inputs: ScreenshotInput[]): Analysis {
       uniqueStyles: 0,
       stylesheetsAccessible: 0,
       stylesheetsInaccessible: 0,
+      stylesheetsRecovered: 0,
     },
     colors: { palette, gradients: [], customProperties: [], themeColorMeta: null },
     typography: {

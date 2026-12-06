@@ -86,6 +86,12 @@ export const StateRuleSchema = z.object({
   /** Indices of captured elements the rule's base selector matched. */
   elements: z.array(z.number().int().min(0)).max(50),
   declarations: z.record(short(40), short(240)),
+  /**
+   * `stylesheet` (default): read from a pseudo-class rule. `probed`: measured by forcing the
+   * pseudo-class on the element with `--probe-states`; declarations are the computed values that
+   * changed.
+   */
+  source: z.enum(['stylesheet', 'probed']).optional(),
 });
 export type StateRule = z.infer<typeof StateRuleSchema>;
 
@@ -119,6 +125,12 @@ export const CollectorResultSchema = z.object({
     total: z.number().int().min(0),
     accessible: z.number().int().min(0),
     inaccessible: z.number().int().min(0),
+    /**
+     * Cross-origin sheets the CSSOM refused to expose but that were parsed from the response the
+     * browser had already downloaded (bundled runtime only). Counted in `accessible`, not
+     * `inaccessible`.
+     */
+    recovered: z.number().int().min(0).default(0),
     rulesScanned: z.number().int().min(0),
     truncated: z.boolean(),
     prefersDark: z.boolean(),
@@ -155,6 +167,16 @@ export const CollectorOptionsSchema = z.object({
   maxElements: z.number().int().min(1),
   maxStyleRules: z.number().int().min(1),
   maxCustomProperties: z.number().int().min(0),
+  /**
+   * Text of cross-origin stylesheets the browser downloaded, keyed by URL. Used only for sheets
+   * whose `cssRules` are not readable; the URLs and text are never returned.
+   */
+  externalSheets: z.array(z.object({ href: z.string(), text: z.string() })).optional(),
+  /**
+   * When set, the captured DOM elements are kept on `globalThis[exposeElements]` (isolated world
+   * only) so acquisition can force pseudo-states on them by index.
+   */
+  exposeElements: z.string().optional(),
 });
 export type CollectorOptions = z.infer<typeof CollectorOptionsSchema>;
 

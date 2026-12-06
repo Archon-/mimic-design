@@ -1,4 +1,11 @@
-import type { Analysis, Component, ComponentVariant, TypeStyle } from '../schemas/analysis.ts';
+import type {
+  Analysis,
+  Component,
+  ComponentState,
+  ComponentVariant,
+  TypeStyle,
+} from '../schemas/analysis.ts';
+import { namedVariants } from './component-tokens.ts';
 import type { Manifest } from '../schemas/manifest.ts';
 import { parseColor, toHex } from '../utils/color.ts';
 import { round } from '../utils/units.ts';
@@ -168,27 +175,20 @@ function componentEntries(
     if (v.height !== null) props.push(['height', `${v.height}px`]);
     return props;
   };
-  const primaryHex = semanticHex(analysis, 'color.semantic.primary');
   for (const component of analysis.components) {
     if (!['button', 'input', 'card', 'badge', 'link', 'navigation'].includes(component.kind))
       continue;
+    const named = namedVariants(analysis, component);
     if (component.kind === 'button') {
-      const variants = [...component.variants];
-      const primaryIdx = variants.findIndex(
-        (v) => designHex(v.style.backgroundColor) === primaryHex,
-      );
-      if (primaryIdx > 0) variants.unshift(...variants.splice(primaryIdx, 1));
-      variants.forEach((v, i) => {
-        const name =
-          i === 0 ? 'button-primary' : i === 1 ? 'button-secondary' : `button-variant-${i + 1}`;
-        const props = variantProps(v.style, 'button');
-        if (props.length > 0) out.push([name, props]);
-      });
+      for (const { name, variant } of named) {
+        const props = variantProps(variant.style, 'button');
+        if (props.length > 0) out.push([`button-${name}`, props]);
+      }
       continue;
     }
-    const v = component.variants[0];
-    if (!v) continue;
-    const props = variantProps(v.style, component.kind);
+    const first = named[0];
+    if (!first) continue;
+    const props = variantProps(first.variant.style, component.kind);
     if (props.length > 0) out.push([component.kind, props]);
   }
   return out;
@@ -568,10 +568,19 @@ function motion(a: Analysis): string[] {
   );
   const states = a.components.flatMap((c) => c.states.map((s) => ({ kind: c.kind, ...s })));
   if (states.length > 0) {
-    out.push('', '**Interaction states (from stylesheets, not triggered):**', '');
+    const probed = states.some((s) => s.source === 'probed');
+    out.push(
+      '',
+      probed
+        ? '**Interaction states (_measured_ ones were rendered by forcing the pseudo-class; the rest come from stylesheets):**'
+        : '**Interaction states (from stylesheets, not triggered):**',
+      '',
+    );
     for (const s of states.slice(0, 10)) {
       out.push(
-        `- ${s.kind} \`:${s.state}\` → ${Object.entries(s.declarations)
+        `- ${s.kind} \`:${s.state}\`${s.source === 'probed' ? ' _(measured)_' : ''} → ${Object.entries(
+          s.declarations,
+        )
           .map(([k, v]) => code(`${k}: ${v}`))
           .join(', ')}`,
       );
@@ -623,6 +632,16 @@ const COMPONENT_TITLES: Record<Component['kind'], string> = {
   dialog: 'Dialogs',
 };
 
+function stateLine(s: ComponentState, indent = ''): string {
+  return `${indent}- \`:${s.state}\`${s.source === 'probed' ? ' _(measured)_' : ''} → ${Object.entries(
+    s.declarations,
+  )
+    .map(([k, v]) => code(`${k}: ${v}`))
+    .join(', ')}`;
+}
+
+const TOKEN_KINDS = new Set(['button', 'input', 'card', 'badge', 'link', 'navigation']);
+
 function components(a: Analysis): string[] {
   const out = ['## Components', ''];
   if (a.components.length === 0) out.push('No components were detected.');
@@ -633,12 +652,23 @@ function components(a: Analysis): string[] {
       `_Detection: ${c.detection}_`,
       '',
     );
-    c.variants.forEach((v, i) => out.push(`- **Variant ${i + 1}:** ${variantLine(v)}`));
-    for (const s of c.states.slice(0, 4)) {
+    const tokens = TOKEN_KINDS.has(c.kind);
+    for (const { name, variant } of namedVariants(a, c)) {
+      const label = tokens ? `\`${c.kind}.${name}\`` : name;
+      out.push(`- **${label}:** ${variantLine(variant)}`);
+      for (const s of (variant.states ?? []).slice(0, 4)) out.push(stateLine(s, '  '));
+    }
+    // States that matched no kept variant (e.g. a rare variant) are listed for the component.
+    const listed = new Set(
+      c.variants.flatMap((v) => (v.states ?? []).map((s) => JSON.stringify(s))),
+    );
+    for (const s of c.states.filter((x) => !listed.has(JSON.stringify(x))).slice(0, 4)) {
+      out.push(stateLine(s));
+    }
+    if (tokens) {
       out.push(
-        `- \`:${s.state}\` → ${Object.entries(s.declarations)
-          .map(([k, v]) => code(`${k}: ${v}`))
-          .join(', ')}`,
+        '',
+        `Token set: \`component.${c.kind}.<variant>.*\` in tokens.json, \`--${c.kind}-<variant>-*\` in tokens.css.`,
       );
     }
     out.push('');
@@ -775,7 +805,7 @@ function sources(
     `- **Captured:** ${manifest.createdAt} with ${manifest.acquisition}; viewports ${manifest.viewports.map((v) => `${v.name} ${v.width}×${v.height}`).join(', ')}; tokens from ${a.reference.primaryViewport}.`,
   );
   out.push(
-    `- **Coverage:** ${a.stats.elementsAnalyzed} elements, ${a.stats.uniqueStyles} unique computed styles, ${a.stats.stylesheetsAccessible} readable / ${a.stats.stylesheetsInaccessible} cross-origin stylesheets.`,
+    `- **Coverage:** ${a.stats.elementsAnalyzed} elements, ${a.stats.uniqueStyles} unique computed styles, ${a.stats.stylesheetsAccessible} readable stylesheets (${a.stats.stylesheetsRecovered} of them cross-origin, parsed from the downloaded file), ${a.stats.stylesheetsInaccessible} unreadable.`,
   );
   out.push(
     '- **Confidence legend:** _measured_ = read from computed styles or stylesheets; _derived_ = computed from measurements by a fixed rule; _inferred_ = heuristic role assignment (confidence 0–1); _interpretation_ = written by the agent from screenshots and measurements.',

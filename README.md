@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/Archon-/mimic-design/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Archon-/mimic-design/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-6B6B76"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-F2452B"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-F2452B"></a>
   <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-5FA04E?logo=nodedotjs&logoColor=white">
   <a href="https://agentskills.io/"><img alt="Agent Skill" src="https://img.shields.io/badge/Agent%20Skill-agentskills.io-6B6B76"></a>
   <a href="https://www.designtokens.org/TR/2025.10/format/"><img alt="Design tokens: DTCG 2025.10" src="https://img.shields.io/badge/tokens-DTCG%202025.10-6B6B76"></a>
@@ -29,9 +29,10 @@ type scale, spacing, radii, shadows, motion, layout and components. You get W3C 
 CSS custom properties and a `DESIGN.md` that your agent can build from.
 
 > [!NOTE]
-> Mimic Design is at version 0.2.0. Analyze, Extract, Document, Export, Compare, Audit and Blend
-> are implemented and tested, plus a colour estimate from screenshots. Tailwind, shadcn and Figma
-> exporters and a few extraction improvements are still planned (see [TASKS.md](TASKS.md)).
+> Mimic Design is at version 0.3.0. Analyze, Extract, Document, Export, Compare, Audit and Blend
+> are implemented and tested, plus a colour estimate from screenshots and exports for Tailwind CSS
+> v4, shadcn/ui and Tokens Studio. A few extraction improvements are still planned (see
+> [TASKS.md](TASKS.md)).
 
 ## 🤔 Why
 
@@ -108,26 +109,27 @@ The [basic-fixture example](examples/basic-fixture) has a complete run: the gene
 
 ## ✨ Features
 
-| Capability                                                                                                                                   | Status         |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Responsive capture at mobile 390×844, tablet 768×1024, desktop 1440×900 or custom sizes, with viewport or full-page screenshots              | ✅ Implemented |
-| Computed-style extraction with deduplication and element caps                                                                                | ✅ Implemented |
-| Stylesheet facts: custom properties (including shadcn HSL channels), media queries, `@font-face`, `:hover` and `:focus-visible` rules        | ✅ Implemented |
-| Colour clustering in OKLab, deterministic names, semantic roles with confidence                                                              | ✅ Implemented |
-| Typography roles (h1 to h6, body, label, code), scale ratio, monospace and web font detection                                                | ✅ Implemented |
-| Spacing base unit and scale, radii, borders, shadows, gradients, filters, motion                                                             | ✅ Implemented |
-| Layout: containers, grid columns, breakpoints, density, comparison across viewports                                                          | ✅ Implemented |
-| Components: buttons, inputs, cards, navigation, header, footer, badges, links, tables, dialogs                                               | ✅ Implemented |
-| Light and dark: rendered `prefers-color-scheme` themes, declared `.dark` class themes, and class themes rendered on request (`--dark class`) | ✅ Implemented |
-| Accessibility signals: WCAG contrast, small text, focus rules, reduced motion                                                                | ✅ Implemented |
-| Exports: DTCG `tokens.json`, `tokens.css`, design.md-format `DESIGN.md`, guarded copy into your project                                      | ✅ Implemented |
-| Fallback through Playwright MCP or Chrome DevTools MCP (`collector.js` + `ingest`)                                                           | ✅ Implemented |
-| Compare an implementation with a reference: measured differences per section, plus coarse screenshot similarity                              | ✅ Implemented |
-| Audit an implementation against `DESIGN.md`, `tokens.json` or an analysis: off-system colours, fonts, sizes, spacing and radii               | ✅ Implemented |
-| Blend sections of several analyses into one system, with provenance per section                                                              | ✅ Implemented |
-| Colour estimate from PNG screenshots when no browser is available (colours only, labelled as estimated)                                      | ✅ Implemented |
-| Screenshot-only workflow for everything else (template and instructions)                                                                     | 🧭 Guided      |
-| Tailwind, shadcn and Figma exporters                                                                                                         | 🗓️ Planned     |
+| Capability                                                                                                                                   | Status                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Responsive capture at mobile 390×844, tablet 768×1024, desktop 1440×900 or custom sizes, with viewport or full-page screenshots              | ✅ Implemented           |
+| Computed-style extraction with deduplication and element caps                                                                                | ✅ Implemented           |
+| Stylesheet facts: custom properties (including shadcn HSL channels), media queries, `@font-face`, `:hover` and `:focus-visible` rules        | ✅ Implemented           |
+| Colour clustering in OKLab, deterministic names, semantic roles with confidence                                                              | ✅ Implemented           |
+| Typography roles (h1 to h6, body, label, code), scale ratio, monospace and web font detection                                                | ✅ Implemented           |
+| Spacing base unit and scale, radii, borders, shadows, gradients, filters, motion                                                             | ✅ Implemented           |
+| Layout: containers, grid columns, breakpoints, density, comparison across viewports                                                          | ✅ Implemented           |
+| Components: buttons, inputs, cards, navigation, header, footer, badges, links, tables, dialogs, with per-variant token sets                  | ✅ Implemented           |
+| Light and dark: rendered `prefers-color-scheme` themes, declared `.dark` class themes, and class themes rendered on request (`--dark class`) | ✅ Implemented           |
+| Accessibility signals: WCAG contrast, small text, focus rules, reduced motion                                                                | ✅ Implemented           |
+| Exports: DTCG `tokens.json`, `tokens.css`, design.md-format `DESIGN.md`, guarded copy into your project                                      | ✅ Implemented           |
+| Fallback through Playwright MCP or Chrome DevTools MCP (`collector.js` + `ingest`)                                                           | ✅ Implemented           |
+| Compare an implementation with a reference: measured differences per section, plus coarse screenshot similarity                              | ✅ Implemented           |
+| Audit an implementation against `DESIGN.md`, `tokens.json` or an analysis: off-system colours, fonts, sizes, spacing and radii               | ✅ Implemented           |
+| Blend sections of several analyses into one system, with provenance per section                                                              | ✅ Implemented           |
+| Colour estimate from PNG screenshots when no browser is available (colours only, labelled as estimated)                                      | ✅ Implemented           |
+| Screenshot-only workflow for everything else (template and instructions)                                                                     | 🧭 Guided                |
+| Tailwind CSS v4 `@theme` and shadcn/ui theme exports (compiled with Tailwind 4 in tests)                                                     | ✅ Implemented           |
+| Tokens Studio (Figma) tokens export; Style Dictionary configuration example                                                                  | 🧪 Not verified in Figma |
 
 ## 💬 Example prompts
 
@@ -231,10 +233,12 @@ see [SECURITY.md](SECURITY.md).
 
 ## ⚠️ Limitations
 
-- Styles are captured once the page has loaded. States driven by scrolling, hovering or
-  JavaScript only show up through stylesheet rules.
-- Stylesheets from other origins can't be read, so their custom properties, media queries and
-  state rules are missing. Computed styles are still measured.
+- Styles are captured once the page has loaded. Hover, focus and active states come from
+  stylesheet rules, or are measured with `--probe-states`. States driven by scrolling or
+  JavaScript are not captured.
+- Stylesheets from other origins are parsed from the file the browser downloaded (bundled runtime
+  only). Sheets that were never downloaded, or exceed the size caps, stay unreadable; the MCP
+  fallback can't read cross-origin sheets at all.
 - Semantic roles are heuristics with confidence scores. The agent and you confirm them.
 - Class-based dark themes are reported from their declarations. Add `--dark class` to render
   them (it sets the dark class on `<html>`, the one change Mimic makes to a page).
@@ -244,8 +248,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
-Next up: Tailwind, shadcn and Figma exporters, opt-in probing of interaction states, reading
-cross-origin stylesheets through the policy proxy, and a tagged release. The full backlog is in
+Next up: a tagged release and Phase 5 distribution work. The full backlog is in
 [TASKS.md](TASKS.md).
 
 ## 📚 Documentation
@@ -254,6 +257,7 @@ cross-origin stylesheets through the policy proxy, and a tagged release. The ful
 | ------------------------------------------------ | --------------------------------------------------------------- |
 | [Getting started](docs/getting-started.md)       | Install, first run, reviewing results, using the tokens, errors |
 | [CLI reference](docs/cli.md)                     | Every command and option of `mimic.mjs`                         |
+| [Integrations](docs/integrations.md)             | Tailwind v4, shadcn/ui, Tokens Studio and Style Dictionary      |
 | [Artifacts](docs/artifacts.md)                   | The files in `.mimic/` and their schemas                        |
 | [Skill distribution](docs/skill-distribution.md) | Packaging, portability and how installs are verified            |
 | [Examples](examples/README.md)                   | A complete analysis of the fixture site, plus example prompts   |

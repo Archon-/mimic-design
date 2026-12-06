@@ -13,7 +13,7 @@ Every statement in DESIGN.md belongs to one of these classes. Say which.
 | inferred (heuristic) | Script heuristic with a confidence 0–1                  | "primary = #2563eb (0.85)"                |
 | observed             | You saw it in a screenshot                              | "hero uses a large left-aligned headline" |
 | interpretation       | Your judgement from the above                           | "restrained, editorial, product-led"      |
-| unavailable          | Not captured                                            | "hover states from cross-origin CSS"      |
+| unavailable          | Not captured                                            | "states toggled by JavaScript"            |
 
 Never upgrade a label: a heuristic is not a measurement, a screenshot impression is not a fact.
 

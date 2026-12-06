@@ -12,6 +12,11 @@ import {
 import { VIEWPORT_PRESETS, type Viewport } from '../config.ts';
 import { MimicError } from '../errors.ts';
 import { buildCss } from '../exporters/css.ts';
+import {
+  buildShadcnTheme,
+  buildTailwindTheme,
+  buildTokensStudio,
+} from '../exporters/frameworks.ts';
 import { pendingInterpretations } from '../exporters/design-md.ts';
 import { discoverScreenshots, runAnalysis, writeArtifacts } from '../pipeline.ts';
 import { flattenTokens, validateTokens } from '../schemas/dtcg.ts';
@@ -49,6 +54,7 @@ export async function analyzeCommand(argv: string[], print: Print, log: Print): 
     viewports: args.viewports,
     screenshotMode: args.screenshotMode,
     darkMode: args.darkMode,
+    probeStates: args.probeStates,
     limits: args.limits,
     allowPrivate: args.allowPrivate,
     force: args.force,
@@ -192,6 +198,9 @@ export async function exportCommand(argv: string[], print: Print): Promise<numbe
       'design-md': { type: 'string' },
       css: { type: 'string' },
       tokens: { type: 'string' },
+      tailwind: { type: 'string' },
+      shadcn: { type: 'string' },
+      'tokens-studio': { type: 'string' },
       regenerate: { type: 'boolean', default: false },
       'allow-draft': { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
@@ -282,6 +291,21 @@ export async function exportCommand(argv: string[], print: Print): Promise<numbe
     const target = resolve(values.tokens);
     await copyGuarded(tokensPath, target, values.force);
     lines.push(`tokens.json exported to ${target}.`);
+  }
+  if (values.tailwind) {
+    const target = resolve(values.tailwind);
+    await writeGuarded(target, buildTailwindTheme(tree, 'Tailwind CSS v4.'), values.force);
+    lines.push(`Tailwind v4 theme exported to ${target}.`);
+  }
+  if (values.shadcn) {
+    const target = resolve(values.shadcn);
+    await writeGuarded(target, buildShadcnTheme(tree, 'shadcn/ui.'), values.force);
+    lines.push(`shadcn/ui theme exported to ${target}.`);
+  }
+  if (values['tokens-studio']) {
+    const target = resolve(values['tokens-studio']);
+    await writeGuarded(target, buildTokensStudio(tree), values.force);
+    lines.push(`Tokens Studio tokens exported to ${target}.`);
   }
   print(lines.join('\n'));
   return 0;
@@ -504,6 +528,8 @@ Run "node mimic.mjs <command> --help" for command options.`,
   --screenshots <mode>     viewport | full | none (default viewport)
   --dark <mode>            auto | always | never | class — extra dark capture (default auto);
                            class toggles a declared .dark / data-theme theme on <html>
+  --probe-states           Measure hover/focus/active styles of buttons, links and inputs by
+                           forcing the pseudo-classes (DevTools); no events, clicks or typing
   --max-elements <n>       Elements per capture (default 1500)
   --max-pages <n>          URLs per run, same origin (default 3, max 10)
   --max-requests <n>       Requests per page load (default 500)
@@ -530,6 +556,9 @@ Run "node mimic.mjs <command> --help" for command options.`,
   --design-md <path>       Copy DESIGN.md to <path> (refuses drafts unless --allow-draft)
   --css <path>             Write tokens.css to <path>
   --tokens <path>          Copy tokens.json to <path>
+  --tailwind <path>        Write a Tailwind CSS v4 theme (@theme) to <path>
+  --shadcn <path>          Write a shadcn/ui theme (OKLCH variables, @theme inline) to <path>
+  --tokens-studio <path>   Write Tokens Studio (Figma) tokens to <path>
   --regenerate             Rebuild all artifacts from raw/capture.json (needs --force)
   --allow-draft            Allow exporting DESIGN.md with pending interpretation blocks
   --force                  Overwrite existing target files (only with the user's consent)`,

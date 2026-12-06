@@ -131,6 +131,7 @@ export function blendAnalyses(
       uniqueStyles: all.reduce((s, a) => s + a.stats.uniqueStyles, 0),
       stylesheetsAccessible: all.reduce((s, a) => s + a.stats.stylesheetsAccessible, 0),
       stylesheetsInaccessible: all.reduce((s, a) => s + a.stats.stylesheetsInaccessible, 0),
+      stylesheetsRecovered: all.reduce((s, a) => s + a.stats.stylesheetsRecovered, 0),
     },
     colors: colors.colors,
     typography: pick('typography').typography,

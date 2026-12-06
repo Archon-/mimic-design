@@ -4,7 +4,7 @@ description: Reverse-engineers the visual design language of reference websites 
 license: MIT
 compatibility: Requires Node.js 22+. Automated capture uses Playwright with Chromium, pinned in scripts/package.json and installed on first use with the user's consent. Falls back to Playwright MCP, Chrome DevTools MCP, or user-provided screenshots. Network access is needed only for the reference URLs and the one-time setup.
 metadata:
-  version: '0.2.0'
+  version: '0.3.0'
   repository: 'https://github.com/Archon-/mimic-design'
 ---
 
@@ -39,14 +39,15 @@ directory so artifacts land there.
 
 ## Operations
 
-| Operation             | Status      | How                                                                                          |
-| --------------------- | ----------- | -------------------------------------------------------------------------------------------- |
-| Analyze, Extract      | Implemented | `mimic.mjs analyze` → artifacts in `.mimic/`                                                 |
-| Document              | Implemented | Complete the DESIGN.md draft (step 4)                                                        |
-| Export                | Implemented | `mimic.mjs export` (step 5)                                                                  |
-| Apply                 | Guided      | [references/design-tokens.md](references/design-tokens.md) § Applying tokens                 |
-| Compare, Audit, Blend | Implemented | `mimic.mjs compare`, `audit`, `blend`: [references/operations.md](references/operations.md)  |
-| Screenshot estimate   | Implemented | `mimic.mjs screenshots` (colours only): [references/operations.md](references/operations.md) |
+| Operation             | Status      | How                                                                                                          |
+| --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
+| Analyze, Extract      | Implemented | `mimic.mjs analyze` → artifacts in `.mimic/`                                                                 |
+| Document              | Implemented | Complete the DESIGN.md draft (step 4)                                                                        |
+| Export                | Implemented | `mimic.mjs export` (step 5)                                                                                  |
+| Apply                 | Guided      | [references/design-tokens.md](references/design-tokens.md) § Applying tokens                                 |
+| Compare, Audit, Blend | Implemented | `mimic.mjs compare`, `audit`, `blend`: [references/operations.md](references/operations.md)                  |
+| Framework exports     | Implemented | `export --tailwind`, `--shadcn`, `--tokens-studio`: [references/integrations.md](references/integrations.md) |
+| Screenshot estimate   | Implemented | `mimic.mjs screenshots` (colours only): [references/operations.md](references/operations.md)                 |
 
 ## Step 1 — Choose the acquisition method
 
@@ -78,7 +79,8 @@ node <skill-dir>/scripts/mimic.mjs analyze https://example.com https://example.c
 - Defaults: viewports mobile 390×844, tablet 768×1024, desktop 1440×900; viewport screenshots;
   an extra dark capture when the site supports `prefers-color-scheme: dark`; output `.mimic/`.
 - Useful options: `--viewports mobile,desktop`, `--screenshots full|none`, `--dark class` (render a `.dark` / `data-theme` theme; it changes the
-  page's `<html>` class, so tell the user), `--max-elements`,
+  page's `<html>` class, so tell the user), `--probe-states` (measure hover/focus/active by
+  forcing pseudo-classes; no events fire), `--max-elements`,
   `--timeout`, `--force` (replace an existing analysis), `--allow-private` (LAN dev servers, ask
   first). Up to 3 same-origin URLs per run by default; Mimic never crawls links.
 - Reuse an existing `.mimic/` instead of re-running the browser. Use `--out` for separate
@@ -153,6 +155,7 @@ design.md format Impeccable reads. Never install or invoke Impeccable yourself, 
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | [references/analysis-workflow.md](references/analysis-workflow.md) | Writing DESIGN.md, provenance rules, multi-page runs                             |
 | [references/operations.md](references/operations.md)               | Comparing, auditing or blending analyses, or estimating colours from screenshots |
+| [references/integrations.md](references/integrations.md)           | Exporting Tailwind v4, shadcn/ui or Tokens Studio files                          |
 | [references/colors.md](references/colors.md)                       | Confirming semantic colour roles, dark mode, contrast                            |
 | [references/typography.md](references/typography.md)               | Interpreting type roles, scale, pairing, font substitutes                        |
 | [references/spacing.md](references/spacing.md)                     | Base unit, spacing scale, density                                                |

@@ -43,7 +43,7 @@ On the first run the agent checks its tools with `doctor`. A fresh install repor
 browser runtime is missing:
 
 ```text
-mimic-design 0.2.0
+mimic-design 0.3.0
 node 24.21.0 (ok)
 playwright: not installed
 chromium: no
@@ -168,13 +168,14 @@ agent should show it to you and ask whether to replace it, merge the two, or kee
 ```
 
 - Plain CSS: import the file once and use `var(--color-primary)` and friends.
-- Tailwind CSS v4: the names follow Tailwind's theme namespaces (`--color-*`, `--text-*`,
-  `--spacing-*`, `--radius-*`). Move the declarations into an `@theme { … }` block to get
-  utilities such as `bg-primary`. This mapping is not yet covered by an automated test.
-- shadcn/ui: point its variables at the tokens, for example
-  `--primary: var(--color-primary)` and `--radius: var(--radius-md)`.
+- Tailwind CSS v4: `export --tailwind ./src/theme.css` writes an `@theme` block, so utilities
+  such as `bg-primary` work. Import it after `@import "tailwindcss";`.
+- shadcn/ui: `export --shadcn ./src/shadcn-theme.css` writes the variables in OKLCH for `:root`
+  and `.dark`, mapped with `@theme inline`. Roles the site doesn't show (card, destructive and
+  so on) are derived and marked in comments.
+- Figma: `export --tokens-studio ./tokens-studio.json` writes tokens for the Tokens Studio plugin.
 - Style Dictionary and other token pipelines: read `tokens.json`, which follows the DTCG
-  format.
+  format. See [integrations](integrations.md).
 
 Then ask the agent to build:
 

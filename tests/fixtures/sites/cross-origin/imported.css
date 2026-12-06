@@ -1,0 +1,10 @@
+/* Imported by imports.css; only reachable through its downloaded body. */
+:root {
+  --imp-marker: #0a0b0c;
+}
+
+@media (min-width: 1100px) {
+  main {
+    padding: 0 24px;
+  }
+}
